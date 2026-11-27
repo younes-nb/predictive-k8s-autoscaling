@@ -1,0 +1,268 @@
+{
+  "base_url": "http://10.10.1.2:18080",
+  "step_seconds": 15,
+  "replica_max_age_seconds": 90,
+  "checks": {
+    "generator_cpu": {
+      "expr": "1 - avg by(instance) (rate(node_cpu_seconds_total{instance=\"loadgen\",mode=\"idle\"}[1m]))",
+      "age_expr": "max by(instance) (max_over_time((time() - timestamp(node_cpu_seconds_total{instance=\"loadgen\",mode=\"idle\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 0.8
+    },
+    "generator_memory": {
+      "expr": "min_over_time(node_memory_MemAvailable_bytes{instance=\"loadgen\"}[30s]) / node_memory_MemTotal_bytes{instance=\"loadgen\"}",
+      "age_expr": "max by(instance,job,node) (max_over_time((time() - timestamp(node_memory_MemAvailable_bytes{instance=\"loadgen\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen",
+          "job": "lab-node",
+          "node": "loadgen"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0.05,
+      "max": 1
+    },
+    "generator_network": {
+      "expr": "sum by(instance) (rate(node_network_receive_bytes_total{instance=\"loadgen\"}[1m]))",
+      "age_expr": "max by(instance) (max_over_time((time() - timestamp(node_network_receive_bytes_total{instance=\"loadgen\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 50000000
+    },
+    "broker_resources": {
+      "expr": "1 - avg by(instance) (rate(node_cpu_seconds_total{instance=\"loadgen\",mode=\"idle\"}[1m]))",
+      "age_expr": "max by(instance) (max_over_time((time() - timestamp(node_cpu_seconds_total{instance=\"loadgen\",mode=\"idle\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 0.9
+    },
+    "broker_memory": {
+      "expr": "min_over_time(node_memory_MemAvailable_bytes{instance=\"loadgen\"}[30s]) / node_memory_MemTotal_bytes{instance=\"loadgen\"}",
+      "age_expr": "max by(instance,job,node) (max_over_time((time() - timestamp(node_memory_MemAvailable_bytes{instance=\"loadgen\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen",
+          "job": "lab-node",
+          "node": "loadgen"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0.05,
+      "max": 1
+    },
+    "rabbitmq_cpu": {
+      "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"train-ticket\",pod=~\".*rabbitmq.*\"}[1m]))",
+      "age_expr": "max(max_over_time((time() - timestamp(container_cpu_usage_seconds_total{namespace=\"train-ticket\",pod=~\".*rabbitmq.*\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 2
+    },
+    "rabbitmq_memory": {
+      "expr": "sum(max_over_time(container_memory_working_set_bytes{namespace=\"train-ticket\",pod=~\".*rabbitmq.*\"}[30s]))",
+      "age_expr": "max(max_over_time((time() - timestamp(container_memory_working_set_bytes{namespace=\"train-ticket\",pod=~\".*rabbitmq.*\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 2000000000
+    },
+    "cluster_cpu": {
+      "expr": "max by(instance) (1 - avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])))",
+      "age_expr": "max by(instance) (max_over_time((time() - timestamp(node_cpu_seconds_total{mode=\"idle\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen"
+        },
+        {
+          "instance": "master1"
+        },
+        {
+          "instance": "master2"
+        },
+        {
+          "instance": "master3"
+        },
+        {
+          "instance": "mon1"
+        },
+        {
+          "instance": "worker1"
+        },
+        {
+          "instance": "worker2"
+        },
+        {
+          "instance": "worker3"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 0.85
+    },
+    "cluster_memory": {
+      "expr": "min by(instance) (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+      "age_expr": "max by(instance) (max_over_time((time() - timestamp(node_memory_MemAvailable_bytes))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen"
+        },
+        {
+          "instance": "master1"
+        },
+        {
+          "instance": "master2"
+        },
+        {
+          "instance": "master3"
+        },
+        {
+          "instance": "mon1"
+        },
+        {
+          "instance": "worker1"
+        },
+        {
+          "instance": "worker2"
+        },
+        {
+          "instance": "worker3"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0.05,
+      "max": 1
+    },
+    "cluster_network": {
+      "expr": "max by(instance) (rate(node_network_receive_bytes_total[1m]))",
+      "age_expr": "max by(instance) (max_over_time((time() - timestamp(node_network_receive_bytes_total))[95s:5s]))",
+      "expected_labels": [
+        {
+          "instance": "loadgen"
+        },
+        {
+          "instance": "master1"
+        },
+        {
+          "instance": "master2"
+        },
+        {
+          "instance": "master3"
+        },
+        {
+          "instance": "mon1"
+        },
+        {
+          "instance": "worker1"
+        },
+        {
+          "instance": "worker2"
+        },
+        {
+          "instance": "worker3"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 200000000
+    },
+    "application_throttling": {
+      "expr": "sum by(namespace) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"train-ticket\"}[1m])) / sum by(namespace) (rate(container_cpu_cfs_periods_total{namespace=\"train-ticket\"}[1m]))",
+      "age_expr": "max by(namespace) (max_over_time((time() - timestamp(container_cpu_cfs_periods_total{namespace=\"train-ticket\",container!=\"\",container!=\"POD\",job=\"integrations/cadvisor\"}))[95s:5s]) and on(namespace,pod,container) (kube_pod_container_status_running == 1) and on(namespace,pod,name) (label_replace(kube_pod_container_info{container_id!=\"\"}, \"name\", \"$1\", \"container_id\", \"containerd://(.*)\")))",
+      "expected_labels": [
+        {
+          "namespace": "train-ticket"
+        }
+      ],
+      "max_age_seconds": 90,
+      "observe_only": true
+    },
+    "database": {
+      "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"train-ticket\",pod=~\".*mysql.*\"}[1m]))",
+      "age_expr": "max(max_over_time((time() - timestamp(container_cpu_usage_seconds_total{namespace=\"train-ticket\",pod=~\".*mysql.*\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 4
+    },
+    "database_memory": {
+      "expr": "sum(max_over_time(container_memory_working_set_bytes{namespace=\"train-ticket\",pod=~\".*mysql.*\"}[30s]))",
+      "age_expr": "max(max_over_time((time() - timestamp(container_memory_working_set_bytes{namespace=\"train-ticket\",pod=~\".*mysql.*\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 8000000000
+    },
+    "storage": {
+      "expr": "min_over_time(node_filesystem_avail_bytes{instance=\"loadgen\",mountpoint=\"/\"}[30s]) / node_filesystem_size_bytes{instance=\"loadgen\",mountpoint=\"/\"}",
+      "age_expr": "max by(device,fstype,instance,job,mountpoint,node) (max_over_time((time() - timestamp(node_filesystem_avail_bytes{instance=\"loadgen\",mountpoint=\"/\"}))[95s:5s]))",
+      "expected_labels": [
+        {
+          "device": "/dev/sda3",
+          "fstype": "ext3",
+          "instance": "loadgen",
+          "job": "lab-node",
+          "mountpoint": "/",
+          "node": "loadgen"
+        }
+      ],
+      "max_age_seconds": 90,
+      "min": 0.05,
+      "max": 1
+    },
+    "gateway": {
+      "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"envoy-gateway-system\",container=\"envoy\"}[1m]))",
+      "age_expr": "max(max_over_time((time() - timestamp(container_cpu_usage_seconds_total{namespace=\"envoy-gateway-system\",container=\"envoy\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 8
+    },
+    "gateway_memory": {
+      "expr": "sum(max_over_time(container_memory_working_set_bytes{namespace=\"envoy-gateway-system\",container=\"envoy\"}[30s]))",
+      "age_expr": "max(max_over_time((time() - timestamp(container_memory_working_set_bytes{namespace=\"envoy-gateway-system\",container=\"envoy\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 4000000000
+    },
+    "pending_pods": {
+      "expr": "sum(max_over_time(kube_pod_status_phase{phase=\"Pending\"}[30s]))",
+      "age_expr": "max(max_over_time((time() - timestamp(kube_pod_status_phase{phase=\"Pending\"}))[95s:5s]))",
+      "expected_labels": [
+        {}
+      ],
+      "max_age_seconds": 90,
+      "min": 0,
+      "max": 0
+    }
+  }
+}
