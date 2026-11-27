@@ -42,6 +42,7 @@ def inspect_host(label, host=None):
         for line in text.splitlines():
             if kind=='cron' and line.lstrip().startswith('#'):continue
             if matching_tokens(line):
+                if os.environ.get('SITE_CONTROLLER_DEBUG'): sys.stderr.write('DEBUG match %s: %s\n'%(kind,line[:300]))
                 # Retain only PID/unit identifier class, not arbitrary command arguments.
                 findings.append({'host':label,'kind':kind,'matched':True})
     return findings
