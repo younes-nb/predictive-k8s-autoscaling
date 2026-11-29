@@ -2,12 +2,14 @@
 """Static-replica capacity calibration. Execute where kubectl and the private gateway are available.
 Operator provides feasible candidate scale-out configurations and reset hooks; never uses a competing autoscaler.
 """
-import argparse, copy, json, math, os, pathlib, subprocess, sys, time, statistics
+import argparse, copy, json, math, os, pathlib, subprocess, sys, time, fcntl, re
 from analyze_run import summarize
 from trace_design import digest
-from calibration_policy import next_vu_budget,candidate_patches
+from calibration_policy import next_vu_budget
 from f4_acceptance import validate_auth_contract
 from environment_guard import observe, require_same
+from adaptive_calibration import ProbeBook, initial_search, expanded_search, target_rate, replica_candidates, trace_target, next_candidate, candidate_feedback
+from calibration_checkpoint import Checkpoint, atomic_json, file_hash
 HERE=pathlib.Path(__file__).resolve().parent
 cfg_global={}
 
@@ -73,14 +75,31 @@ def snapshot(ns):
     return {'deployments':{d['metadata']['name']:{'replicas':d['spec'].get('replicas',1),'containers':[{k:c.get(k) for k in ('name','image','resources')} for c in d['spec']['template']['spec']['containers']], 'ready':d['status'].get('readyReplicas',0)} for d in deps},'nodes':[{k:n['status'].get(k) for k in ('allocatable','capacity','nodeInfo')} for n in nodes], 'node_names':[n['metadata']['name'] for n in nodes],'pending':[p['metadata']['name'] for p in pods if p['status'].get('phase')=='Pending']}
 def assert_no_hpa(ns):
     if kubectl('-n',ns,'get','hpa')['items']: raise RuntimeError('remove/disable HPA and other autoscalers before calibration')
+def deployment_map(ns):
+    return {d['metadata']['name']:d for d in kubectl('-n',ns,'get','deployments')['items']}
+
+def converged(d,r):
+    status=d.get('status',{})
+    return (d['spec'].get('replicas',1)==r and status.get('observedGeneration',0)>=d['metadata']['generation']
+            and all(status.get(k,0)==r for k in ('replicas','readyReplicas','updatedReplicas','availableReplicas')))
+
 def apply(ns,replicas,timeout=None):
     assert_no_hpa(ns)
     to=str(timeout or cfg_global.get('rollout_timeout_seconds',600))+'s'
-    changed={n:r for n,r in replicas.items() if (kubectl('-n',ns,'get','deployment',n)['spec'].get('replicas',1)!=r)}
-    for n,r in changed.items(): command('kubectl','-n',ns,'scale','deployment/'+n,'--replicas='+str(r))
-    for n in changed: command('kubectl','-n',ns,'rollout','status','deployment/'+n,'--timeout='+to)
-    live=snapshot(ns)
-    if live['pending'] or any((live['deployments'][n]['replicas']!=r or live['deployments'][n]['ready']!=r) for n,r in replicas.items()): raise RuntimeError('infeasible replica configuration')
+    live=deployment_map(ns)
+    if set(live)!=set(replicas): raise RuntimeError('deployment inventory changed')
+    changed={n:r for n,r in replicas.items() if live[n]['spec'].get('replicas',1)!=r}
+    # Release resources before adding pods; do not churn unchanged deployments.
+    for down in (True,False):
+        group={n:r for n,r in changed.items() if (r<live[n]['spec'].get('replicas',1))==down}
+        for n,r in group.items(): command('kubectl','-n',ns,'scale','deployment/'+n,'--replicas='+str(r))
+        for n in group: command('kubectl','-n',ns,'rollout','status','deployment/'+n,'--timeout='+to)
+    for n,r in replicas.items():
+        if n not in changed and not converged(live[n],r): command('kubectl','-n',ns,'rollout','status','deployment/'+n,'--timeout='+to)
+    live=deployment_map(ns)
+    pending=[p for p in kubectl('-n',ns,'get','pods')['items'] if p['status'].get('phase')=='Pending']
+    if set(live)!=set(replicas) or pending or any(not converged(live[n],r) for n,r in replicas.items()):
+        raise RuntimeError('infeasible or unsettled replica configuration')
 
 class ResizeRequired(RuntimeError):
     def __init__(self,budget): self.budget=budget; super().__init__(f"restart calibration with {budget} VUs")
@@ -92,17 +111,29 @@ def validate_criteria(limits):
         raise ValueError('primary calibration requires 200 ms HTTP P90, .95 goodput, .001 drops')
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--out',required=True);a=p.parse_args(); cfg=json.load(open(a.config)); cfg_global.clear(); cfg_global.update(cfg); validate_criteria(cfg['criteria']); validate_auth_contract(cfg['experiment']); out=pathlib.Path(a.out).resolve();out.mkdir(parents=True,exist_ok=False); ns=cfg.get('namespace','train-ticket');assert_no_hpa(ns)
+    p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--out',required=True);p.add_argument('--resume',action='store_true');a=p.parse_args(); cfg=json.load(open(a.config)); cfg_global.clear(); cfg_global.update(cfg); validate_criteria(cfg['criteria']); validate_auth_contract(cfg['experiment']); out=pathlib.Path(a.out).resolve();out.mkdir(parents=True,exist_ok=a.resume); lock=(out/'calibration.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB); ns=cfg.get('namespace','train-ticket');assert_no_hpa(ns)
     if not cfg.get('reset_command') or not cfg.get('state_check_command'): raise ValueError('explicit replica reset and application-state verification hooks required')
-    initial=snapshot(ns); (out/'cluster.json').write_text(json.dumps(initial,indent=2)); base={n:d['replicas'] for n,d in initial['deployments'].items()}; candidates=cfg.get('expanded_candidates'); exp=copy.deepcopy(cfg['experiment']); limits=cfg['criteria']; counter=0; log=[]
+    initial=snapshot(ns); base={n:d['replicas'] for n,d in initial['deployments'].items()}; candidates=cfg.get('expanded_candidates'); exp=copy.deepcopy(cfg['experiment']); limits=cfg['criteria']; counter=0; log=[]
     environment=observe(exp,required=True)
     exp['expected_environment_sha256']=environment['sha256']
-    (out/'environment.json').write_text(json.dumps(environment,indent=2))
+    if a.resume:
+        if (out/'calibration_profile.json').exists(): raise ValueError('completed profile already exists')
+        require_same(json.loads((out/'environment.json').read_text()),environment)
+        if json.loads((out/'initial_replicas.json').read_text())!=base: raise ValueError('restore original replica vector before resume')
+        counter=max([int(m.group(1)) for p in out.iterdir() if (m:=re.match(r'^(\d+)_g',p.name))],default=0)
+    else:
+        atomic_json(out/'cluster.json',initial)
+        atomic_json(out/'environment.json',environment)
     def verify_environment(): require_same(environment,observe(exp,required=True))
     if exp.get('before_measurement_command') or exp.get('after_measurement_command'): raise ValueError('calibration must not activate autoscalers')
     if exp.get('business_slo_ms',2000)!=2000 or exp.get('development_only') or not exp.get('preflight',True): raise ValueError('invalid primary experiment contract')
-    (out/'initial_replicas.json').write_text(json.dumps(base,indent=2))
+    if not a.resume: atomic_json(out/'initial_replicas.json',base)
     state_baseline=None
+    adaptive=cfg.get('adaptive',{})
+    probe_budget=adaptive.get('max_probes',32)
+    if type(probe_budget) is not int or probe_budget<8: raise ValueError('adaptive max_probes must be >=8')
+    if any(type(v) is not int or not 1<=v<=8 or n not in base or not 1<=base[n]<=v for n,v in cfg['scalable_max_replicas'].items()):
+        raise ValueError('scalable deployments must obey the fixed 1–8 replica bounds')
     previous_vector=None
     retain=cfg.get("retain_candidate_replicas_between_probes",False)
     if type(retain) is not bool: raise ValueError("invalid replica retention setting")
@@ -116,14 +147,36 @@ def main():
     def verify_controllers():
         assert_no_hpa(ns)
         if adapter('controller_check_command',ns).get('no_active_controllers') is not True: raise RuntimeError('external controller still active or unverified')
+    # Capture initial fixture identity before any cached result can be reused.
+    verify_environment(); verify_controllers()
+    state=adapter('state_check_command',ns)
+    if state.get('state_verified') is not True or not isinstance(state.get('fixture_state_sha256'),str) or len(state['fixture_state_sha256'])!=64:
+        raise RuntimeError('initial application state unverified')
+    state_baseline=state['fixture_state_sha256']
+    # Bind the search policy itself, as well as measurement code. Resume is only
+    # allowed with the same immutable inputs and verified initial state.
+    source_files=sorted(str(p.relative_to(HERE)) for p in [*HERE.glob('*.py'),*HERE.glob('adapters/*.py'),*HERE.glob('adapters/*.sh'),*HERE.glob('adapters/*.json'),*HERE.glob('k6/*.js')] if p.is_file())
+    trace_req=adaptive.get('trace_requirement')
+    trace_sha=digest(trace_req['canonical_csv']) if trace_req else None
+    checkpoint=Checkpoint(out,{'config':cfg,'trace_sha256':trace_sha,'environment_sha256':environment['sha256'],'seed_sha256':seed_hash,'fixture_state_sha256':state_baseline,'initial_replicas':base,'source_hashes':{n:file_hash(HERE/n) for n in source_files}},a.resume)
     def run(rate,replicas,label):
         nonlocal counter,state_baseline,previous_vector
+        key={'generation':generation,'rate':rate,'replicas':replicas,'vus':exp['vus']}
+        cached=checkpoint.take(key)
+        if cached is not None:
+            verify_environment();verify_controllers()
+            current_state=adapter('state_check_command',ns)
+            if digest(exp['seed_file'])!=seed_hash or current_state.get('state_verified') is not True or current_state.get('fixture_state_sha256')!=state_baseline: raise RuntimeError('checkpoint state drift')
+            log.append(dict(cached,reused_checkpoint=True));atomic_json(out/'probes.json',log)
+            if 'resize_to' in cached: raise ResizeRequired(cached['resize_to'])
+            return cached['healthy']
+        if counter>=probe_budget: raise RuntimeError('F5 probe budget exhausted; no verified profile')
         counter+=1; name=f'{counter:03d}_{label}'
         started=time.monotonic(); timing={}
         def mark(key):
             timing[key]=round(time.monotonic()-started,3)
             (out/(name+'.timing.json')).write_text(json.dumps(timing,indent=2))
-        verify_environment(); verify_controllers(); mark('precheck_elapsed_seconds')
+        mark('attempt_started_elapsed_seconds');verify_environment(); verify_controllers(); mark('precheck_elapsed_seconds')
         reset=needs_reset(previous_vector,replicas,retain)
         timing['reset_executed']=reset
         if reset: command(*cfg['reset_command'])
@@ -144,67 +197,85 @@ def main():
         mark('experiment_start_elapsed_seconds')
         command(sys.executable,str(HERE/'experiment.py'),'--config',str(cp),'--out',str(path)); mark('experiment_end_elapsed_seconds'); s=summarize(path,http_slo_ms=limits['http_p90_ms']); verify_controllers()
         evidence=adapter('probe_evidence_command',ns,path)
+        atomic_json(path/'calibration_evidence.json',evidence)
         post_state=adapter('state_check_command',ns)
         verify_environment()
         if digest(exp['seed_file'])!=seed_hash: raise RuntimeError('seed manifest changed during probe')
         record={'label':label,'rate':rate,'replicas':replicas,'vus':exp['vus'],'summary':s,'evidence':evidence,'state':state,'post_state':post_state,'path':str(path)};log.append(record)
-        def save(): (out/'probes.json').write_text(json.dumps(log,indent=2))
+        def save():
+            tmp=out/'probes.json.tmp';tmp.write_text(json.dumps(log,indent=2));tmp.replace(out/'probes.json')
         save()
         if post_state.get('state_verified') is not True or post_state.get('fixture_state_sha256')!=state_baseline: raise RuntimeError('application state changed during probe')
         if s.get('auth_reconciliation',{}).get('delivery_verified') is not True or evidence.get('telemetry_verified') is not True or not s['complete'] or s['broker_errors'] or evidence.get('generator_healthy') is not True or evidence.get('replicas_stable') is not True:
             raise RuntimeError(f'probe {name} invalid or generator/controller state unverified')
+        if evidence.get('runtime_headroom') is not True: raise RuntimeError('shared-resource headroom failed; investigate, do not classify as application capacity')
+        interval=evidence.get('interval',{})
+        if not isinstance(interval.get('start'),(int,float)) or not math.isfinite(interval['start']) or abs(interval['start']-s['measurement_origin'])>.25 or interval.get('measurement_seconds')!=s['planned_seconds']: raise RuntimeError('probe evidence interval mismatch')
         if s['drop_ratio']>limits['max_drop_ratio']:
             if evidence.get('vu_exhaustion') is not True: raise RuntimeError('drops not demonstrated to be VU exhaustion')
             budget=next_vu_budget(exp['vus'],exp.get('session_count',exp['vus']),cfg.get('max_verified_vus',exp['vus']),rate,s['business_p95_ms'],cfg.get('vu_safety',1.5))
+            record['resize_to']=budget;checkpoint.add(key,record);save()
             raise ResizeRequired(budget)
-        if evidence.get('runtime_headroom') is not True: raise RuntimeError('shared-resource headroom failed; investigate, do not classify as application capacity')
+        if not all(isinstance(s.get(k),(int,float)) and math.isfinite(s[k]) for k in ('app_http_p90_ms','full_run_goodput_ratio','drop_ratio')): raise RuntimeError('missing/nonfinite probe measurements')
         healthy=s['app_http_p90_ms'] is not None and s['app_http_p90_ms']<=limits['http_p90_ms'] and s['full_run_goodput_ratio']>=limits['min_goodput_ratio']
-        record['healthy']=healthy;save();previous_vector=dict(replicas);mark('accepted_elapsed_seconds');return healthy
-    def search(replicas,label,known_healthy=None):return capacity_search(lambda x:run(x,replicas,label),cfg['start_ips'],cfg['ceiling_ips'],cfg.get('tolerance',.1),cfg.get('repeats',2),known_healthy=known_healthy)
+        record['healthy']=healthy;checkpoint.add(key,record);save();previous_vector=dict(replicas);mark('accepted_elapsed_seconds');return healthy
+    def book(replicas,label):
+        def measure(rate):
+            healthy=run(rate,replicas,label)
+            return {'healthy':healthy,'p90_ms':log[-1]['summary']['app_http_p90_ms'],'goodput':log[-1]['summary']['full_run_goodput_ratio']}
+        return ProbeBook(measure,max(2,cfg.get('repeats',2)))
     try:
-        # Freeze session count BEFORE allowing VU adjustment; authentication rate
-        # must not vary across probes. Restart the entire search after resizing.
         exp.setdefault('session_count',exp['vus'])
         max_restarts=int(cfg.get('max_vu_restarts',3)); generation=0
         while True:
             generation+=1; generation_start=len(log)
             try:
-                c0=search(base,f'g{generation}_initial')
-                if not c0['healthy'] or c0['censored']: raise RuntimeError('initial boundary not bracketed; revise probe range')
-                # Keep the original uncertainty bracket; use a separately confirmed
-                # all-failing rate as the lower edge of recoverable stress.
-                c0['first_not_consistently_healthy']=c0['degraded']
-                rates=[p['rate'] for p in log[generation_start:] if p.get('healthy') is False and p['rate']>=c0['degraded']]
-                repeats=max(2,cfg.get('repeats',2))
-                c0['degraded']=confirm_degraded_rate(lambda x:run(x,base,f'g{generation}_initial_confirmation'),rates,repeats)
-                c0['degraded_confirmation_repeats']=repeats
+                initial_book=book(base,f'g{generation}_initial')
+                c0=initial_search(initial_book,cfg['start_ips'],cfg['ceiling_ips'],cfg.get('tolerance',.1),adaptive.get('min_ips',1))
                 degraded=[p for p in log[generation_start:] if p.get('healthy') is False and p['rate']==c0['degraded']]
+                target=target_rate(c0['degraded'],cfg['ceiling_ips'],adaptive.get('min_expanded_gain_ratio',.25),adaptive.get('min_expanded_gain_ips',2))
+                trace_design=None
+                if trace_req:
+                    if digest(trace_req['canonical_csv'])!=trace_sha: raise RuntimeError('canonical trace changed')
+                    target,trace_design=trace_target(c0,target,cfg['ceiling_ips'],limits,trace_req)
+                    atomic_json(out/f'g{generation}_trace_design_candidate.json',trace_design)
+                ranked=[]
                 if cfg.get('candidate_discovery_command'):
                     rank=adapter('candidate_discovery_command',ns,degraded[-1]['path'])
                     (out/f'g{generation}_candidate_ranking.json').write_text(json.dumps(rank,indent=2))
-                    patches=candidate_patches(base,rank['ranked_services'],cfg['scalable_max_replicas'],cfg.get('candidate_limit',5))
-                    for candidate in candidates or []:
-                        if candidate not in patches: patches.append(candidate)
-                    patches=patches[:cfg.get('total_candidate_limit',8)]
-                else:
-                    patches=candidates or []
-                if not patches: raise RuntimeError('candidate discovery/explicit candidate list missing')
-                results=[]
-                for i,patch in enumerate(patches):
-                    if not patch or any(n not in base or type(v) is not int or v<base[n] or v>cfg.get('scalable_max_replicas',{}).get(n,base[n]) for n,v in patch.items()) or not any(v>base[n] for n,v in patch.items()): raise ValueError('invalid scale-out candidate')
+                    ranked=rank['ranked_services']
+                candidate_limit=adaptive.get('candidate_limit',5)
+                pool_limit=adaptive.get('candidate_pool_limit',12)
+                if type(candidate_limit) is not int or type(pool_limit) is not int or not 1<=candidate_limit<=pool_limit<=32: raise ValueError('invalid candidate budget')
+                queue=replica_candidates(base,ranked,cfg['scalable_max_replicas'],pool_limit,candidates or [])
+                atomic_json(out/f'g{generation}_candidate_pool.json',queue)
+                results=[]; attempts=[]; feedback=[]; tested=0
+                while queue and tested<candidate_limit:
+                    patch=next_candidate(queue,feedback);queue.remove(patch);i=len(attempts)
                     r=dict(base,**patch); label=f'g{generation}_expanded{i}'
-                    # Demonstrate improvement at the same offered rate as a degraded initial probe.
-                    recovered=all([run(c0['degraded'],r,label+'_intervention') for _ in range(repeats)])
-                    if not recovered: continue
-                    cap=search(r,label,known_healthy=c0['degraded']);results.append({'replicas':r,'capacity':cap,'verified_recovery_at_ips':c0['degraded']})
-                if not results: raise RuntimeError('no candidate recovered the degraded initial rate; inspect shared dependencies or bounded combined interventions')
-                best=max(results,key=lambda r:r['capacity']['healthy']); lower=best['capacity']['healthy']; upper0=c0['degraded']
-                if lower<=upper0: raise RuntimeError('no verified scalability envelope; inspect candidate selection or shared bottlenecks')
+                    if cfg.get('candidate_feasibility_command'):
+                        feasibility=adapter('candidate_feasibility_command',ns,json.dumps(r,sort_keys=True))
+                        atomic_json(out/(label+'_feasibility.json'),feasibility)
+                        if feasibility.get('verified') is not True or type(feasibility.get('feasible')) is not bool: raise RuntimeError('candidate feasibility unverified')
+                        if not feasibility['feasible']:
+                            attempts.append({'replicas':r,'target_ips':target,'accepted':False,'reason':'verified_infeasible'});continue
+                    tested+=1
+                    candidate_book=book(r,label)
+                    cap=expanded_search(candidate_book,c0['degraded'],target)
+                    effect=candidate_feedback(patch,candidate_book,c0['degraded'],initial_book.rows[c0['degraded']]);feedback.append(effect)
+                    attempts.append({'replicas':r,'target_ips':target,'accepted':cap is not None,'screening_feedback':effect})
+                    (out/f'g{generation}_candidate_attempts.json').write_text(json.dumps(attempts,indent=2))
+                    if cap is None: continue
+                    results.append({'replicas':r,'capacity':cap,'verified_recovery_at_ips':c0['degraded']})
+                    break  # sufficient envelope; no exhaustive maximization
+                atomic_json(out/f'g{generation}_candidate_attempts.json',attempts)
+                if not results: raise RuntimeError('bounded candidate search found no sufficient recoverable envelope')
+                best=results[0]; lower=best['capacity']['healthy']; upper0=c0['degraded']
                 peaks={str(alpha):upper0+alpha*(lower-upper0) for alpha in (.25,.5,.75)}
                 design=max((p['summary'].get('business_p95_ms') or 0)/1000 for p in log[generation_start:]); suggested=math.ceil(lower*design*cfg.get('vu_safety',1.5))
-                if suggested>exp['vus']:
-                    raise ResizeRequired(next_vu_budget(exp['vus'],exp['session_count'],cfg.get('max_verified_vus',exp['vus']),lower,design*1000,cfg.get('vu_safety',1.5)))
-                result={'vu_design_p95_seconds':design,'suggested_vus_for_high_peak':suggested,'initial_capacity':c0,'expanded_capacity':best,'candidates':results,'recommended_peak_ips':peaks,'fixed_vus':exp['vus'],'session_count':exp['session_count'],'environment_sha256':environment['sha256'],'cluster_snapshot_sha256':digest(out/'cluster.json'),'workload_profile':exp.get('workload_profile','business'),'calibration_generation':generation,'criteria':limits,'business_slo_ms':exp.get('business_slo_ms',2000),'experiment_contract':{k:exp.get(k) for k in ('host','seed_file','auth','session_count','new_login_accounts','workload_profile','workload_seed','travel_date','travel_fixtures','business_slo_ms','warmup','drain','preflight','environment_check_command','environment_check_timeout_seconds','expected_environment_sha256')},'seed_sha256':seed_hash,'fixture_state_sha256':state_baseline,'note':'expanded capacity is a feasible lower bound; dynamic pilot still mandatory'}
+                # A heuristic based on degraded probes must not invalidate a directly verified target.
+                # Actual VU exhaustion still triggers a new generation in run().
+                result={'vu_design_p95_seconds':design,'suggested_vus_for_high_peak':suggested,'initial_capacity':c0,'expanded_capacity':best,'candidates':results,'recommended_peak_ips':peaks,'fixed_vus':exp['vus'],'session_count':exp['session_count'],'environment_sha256':environment['sha256'],'cluster_snapshot_sha256':digest(out/'cluster.json'),'workload_profile':exp.get('workload_profile','business'),'calibration_generation':generation,'criteria':limits,'business_slo_ms':exp.get('business_slo_ms',2000),'experiment_contract':{k:exp.get(k) for k in ('host','seed_file','auth','session_count','new_login_accounts','workload_profile','workload_seed','travel_date','travel_fixtures','business_slo_ms','warmup','drain','preflight','environment_check_command','environment_check_timeout_seconds','expected_environment_sha256')},'seed_sha256':seed_hash,'fixture_state_sha256':state_baseline,'adaptive_policy':{'target_ips':target,'trace_design_verified_geometrically':trace_design is not None,'trace_sha256':trace_sha,'max_probes':probe_budget,'candidate_attempts':attempts,'probe_count':counter,'replayed_probes':sum(bool(p.get('reused_checkpoint')) for p in log),'replica_min':1,'replica_max':8,'stopping_rule':'first_repeatedly_healthy_target'},'note':'expanded capacity is a feasible lower bound; dynamic pilot still mandatory'}
                 break
             except ResizeRequired as e:
                 if generation>max_restarts: raise RuntimeError('VU calibration restart budget exhausted') from e
@@ -215,5 +286,8 @@ def main():
         apply(ns,base)
         verify_controllers()
     verify_environment()
+    if trace_req and digest(trace_req['canonical_csv'])!=trace_sha: raise RuntimeError('canonical trace changed')
+    final_state=adapter('state_check_command',ns)
+    if final_state.get('state_verified') is not True or final_state.get('fixture_state_sha256')!=state_baseline or digest(exp['seed_file'])!=seed_hash: raise RuntimeError('final fixture state drift')
     tmp=out/'calibration_profile.json.tmp'; tmp.write_text(json.dumps(result,indent=2)); tmp.replace(out/'calibration_profile.json');print(json.dumps(result,indent=2))
 if __name__=='__main__':main()

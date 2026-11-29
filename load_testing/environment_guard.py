@@ -25,7 +25,7 @@ def observe(cfg, required=False):
     sha=identity_hash(result.get('identity'))
     expected=cfg.get('expected_environment_sha256')
     if expected is not None and sha!=expected: raise ValueError('runtime environment changed')
-    return {'sha256':sha,'identity':result['identity']}
+    return {'sha256':sha,'identity':result['identity'],**({'provenance':result['provenance']} if 'provenance' in result else {})}
 
 def require_same(before,after):
     if not before or not after or before['sha256']!=after['sha256']: raise ValueError('runtime environment changed or missing')

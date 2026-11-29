@@ -65,9 +65,26 @@ def _tree_hash(repo, subdirs):
     files = _git(repo, 'ls-files', *subdirs).splitlines()
     for f in sorted(files):
         p = os.path.join(repo, f)
-        if os.path.isfile(p):
-            h.update(f.encode() + b'\0' + _sha(p).encode() + b'\n')
+        if not os.path.isfile(p): raise RuntimeError('tracked identity file missing: '+f)
+        h.update(f.encode() + b'\0' + _sha(p).encode() + b'\n')
     return h.hexdigest()
+
+# F4 and F5 must share the actual measurement implementation, not a git HEAD
+# that changes on TASKS/PROGRESS commits or calibration-search-only edits. The
+# calibration journal separately binds the complete search implementation.
+MEASUREMENT_FILES=(
+    'experiment.py','session_manager.py','contracts.py','trace_design.py',
+    'auth_reconcile.py','analyze_run.py','process_evidence.py','auth_probe.py',
+    'auth_calibrate.py','f4_acceptance.py','environment_guard.py',
+    'k6/trainticket.js','k6/contracts.js','adapters/site_environment_check.py',
+    'adapters/probe_evidence.py','adapters/auth_interval_evidence.py',
+    'adapters/site_controller_inventory.py','adapters/controller_check.sh',
+    'adapters/state_check.sh','adapters/state_check.py',
+)
+
+def measurement_identity(repo):
+    hashes={name:_sha(os.path.join(repo,'load_testing',name)) for name in MEASUREMENT_FILES}
+    return {'schema':'measurement_sources_v2','files_sha256':hashes}
 
 def _host_hw(hostname, cores, mem_bytes, kernel, os_image, roles):
     return {'hostname': hostname, 'cpu_count': int(cores), 'memory_bytes': int(mem_bytes),
@@ -75,14 +92,14 @@ def _host_hw(hostname, cores, mem_bytes, kernel, os_image, roles):
 
 def _local_hw():
     cores = _run(['nproc']).strip()
-    mem = _run(['bash', '-c', "awk '/MemTotal/{print $2*1024}' /proc/meminfo"]).strip()
+    mem = _run(['bash', '-c', "awk '/MemTotal/{printf \"%.0f\\n\", $2*1024}' /proc/meminfo"]).strip()
     kernel = _run(['uname', '-r']).strip()
     osi = _run(['bash', '-c', '. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME"']).strip()
     return _host_hw(_run(['hostname']).strip(), cores, mem, kernel, osi, ['loadgen'])
 
 def _remote_hw(host, roles):
     out = _run(['ssh', '-o', 'ConnectTimeout=8', '-o', 'BatchMode=yes', host,
-                'echo "$(hostname) $(nproc) $(awk \'/MemTotal/{print $2*1024}\' /proc/meminfo) '
+                'echo "$(hostname) $(nproc) $(awk \'/MemTotal/{printf \"%.0f\\n\", $2*1024}\' /proc/meminfo) '
                 '$(uname -r) $(. /etc/os-release 2>/dev/null; echo $PRETTY_NAME)"'], timeout=25)
     parts = out.split(None, 4)
     if len(parts) != 5:
@@ -104,6 +121,7 @@ def _image_digests(ns):
     pods = _kubectl('-n', ns, 'get', 'pods')['items']
     digests = {}
     for p in pods:
+        if p['metadata'].get('deletionTimestamp'): continue
         deploy = None
         for o in p['metadata'].get('ownerReferences', []):
             if o.get('kind') == 'ReplicaSet':
@@ -111,9 +129,9 @@ def _image_digests(ns):
         if not deploy:
             continue
         for cs in p['status'].get('containerStatuses', []):
-            img = cs.get('imageID') or cs.get('image')
-            if img:
-                digests.setdefault(deploy, {}).setdefault(cs['name'], set()).add(img)
+            img = cs.get('imageID','')
+            if not re.search(r'sha256:[0-9a-fA-F]{64}$',img): raise RuntimeError('missing runtime image digest: '+deploy+'/'+cs['name'])
+            digests.setdefault(deploy, {}).setdefault(cs['name'], set()).add(img)
     # collapse sets to a sorted list (singleton at a settled boundary)
     return {d: {c: sorted(v) for c, v in cs.items()} for d, cs in digests.items()}
 
@@ -160,6 +178,13 @@ def collect():
         resources[name] = res
     # live image digests (replica-independent) augment the template tags.
     live_digests = _image_digests(ns)
+    for d in deps:
+        name=d['metadata']['name']
+        if d['spec'].get('replicas',1)==0: continue
+        expected={c['name'] for c in d['spec']['template']['spec']['containers']}
+        actual=live_digests.get(name,{})
+        if set(actual)!=expected or any(len(v)!=1 for v in actual.values()):
+            raise RuntimeError('incomplete or mixed deployment image digests: '+name)
 
     sts = _kubectl('-n', ns, 'get', 'statefulsets')['items']
     db = {}
@@ -192,8 +217,7 @@ def collect():
         'cluster_revision': {**_git_identity(cluster_repo),
                              'addons_tree_sha256': _tree_hash(cluster_repo, ['lab-setup/roles/cluster_addons', 'lab-setup/roles/monitoring'])},
         'application_revision': {**_git_identity(app_repo)},
-        'research_revision': {**_git_identity(research_repo, dirty_path='load_testing'),
-                              'workload_tree_sha256': _tree_hash(research_repo, ['load_testing'])},
+        'research_revision': measurement_identity(research_repo),
         'hardware_and_roles': hw,
         'application_and_infra_images': images,
         'resources_and_placement': resources,
@@ -210,7 +234,8 @@ def collect():
         raise RuntimeError('no live image digests resolved')
     identity['application_and_infra_images'] = {
         'template_tags': images, 'live_digests': live_digests}
-    return {'environment_verified': True, 'identity': identity}
+    return {'environment_verified': True, 'identity': identity,
+            'provenance':{'research_revision':_git_identity(research_repo,dirty_path='load_testing')}}
 
 def main():
     try:

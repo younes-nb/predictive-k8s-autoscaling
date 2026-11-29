@@ -4,6 +4,7 @@ import argparse, csv, hashlib, json, math, os, pathlib, subprocess, sys, time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from session_manager import Broker
+from process_evidence import ProcessSampler
 from contracts import validate
 from environment_guard import observe, require_same
 from trace_design import read_trace, digest
@@ -122,7 +123,9 @@ def main():
     fixture_path=out/'travel_fixtures.json'; fixture_path.write_text(json.dumps(fixtures))
     with (out/'auth_events.jsonl').open('w') as log:
         broker=Broker(host,users,admin,extra,log,**auth); server=None; rc=None; activation_attempted=False; error=None
+        sampler=None
         try:
+            sampler=ProcessSampler(out/'local_broker_process.jsonl').start()
             broker.prepare(); server=broker.server();
             if cfg.get('preflight',True): preflight(host,cfg['travel_date'],broker,profile,fixtures)
             elif not cfg.get('development_only',False): raise ValueError('preflight bypass requires development_only=true')
@@ -153,6 +156,9 @@ def main():
                 cleanup_error=type(e).__name__; raise
             finally:
                 (out/'exit_status.json').write_text(json.dumps({'k6_exit':rc,'measurement_started_at':broker.t0,'finished_at':time.time(),'error':error,'cleanup_error':cleanup_error}))
-                broker.close()
-                if server: server.shutdown(); server.server_close()
+                try:
+                    broker.close()
+                    if server: server.shutdown(); server.server_close()
+                finally:
+                    if sampler: sampler.close()
 if __name__=='__main__': sys.exit(main())

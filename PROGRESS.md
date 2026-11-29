@@ -6,6 +6,22 @@
 
 # PROGRESS
 
+## 2026-11-29 — F5 crashed (504 expanded0) → patch applied + validated + F5 relaunched
+- calib_final16 crashed at 034 expanded0 (504: warmup's 200 served by old pod, experiment.py
+  strict preflight hit cold new ts-travel pod). Base restored (no drift), no procs, no HPA.
+- Applied `~/load_testing_f5_efficiency.patch` (combined infra-binding + efficiency): 48/48 tests,
+  compileall OK, bash -n reset.sh/controller_check.sh OK. Committed b3ee5ad (pushed).
+- Fix: experiment.preflight bounded retry on transient 502/503/504 (still fails if never 200).
+- Hardened site_environment_check.py (fail-closed policy hash, live image digests, loadgen+mon1 hw,
+  readiness/placement, alloy scrape intervals, DB topology, gateway VIP). Stable hash, env-guard accepts.
+- Config: env_check inside `experiment`; retain_candidate_replicas_between_probes=true +
+  reset_hook_replica_only=true (justified: reset.sh replica-only); candidate_limit=1 +
+  expanded_candidates=[{travel:2}] (first-feasible: travel is dominant owner p90 2517ms).
+- Smoke (2 ips/60s): 120 iters, 0 fail, env before==after (272aacc2). Chain validated.
+- F5 relaunched calib_final17 (PID 2688802). Retention CONFIRMED: 001 reset=True/settled 63s,
+  002 reset=False/settled 42s. 001=24 ips degraded (healthy=False). Monitoring on the fly.
+- F6/F7 suspended pending final acceptance.
+
 ## 2026-11-29 — F5 efficiency audit (read-only) + decision
 - Audited live `calib_final16` (PID 2388338) at 7h46m: gen 2 (VU 200→500 restart done in gen1,
   budget 3), probe 034_g2_expanded0 `{ts-travel-service:2}` @24 ips/180 s; child experiment.py alive.

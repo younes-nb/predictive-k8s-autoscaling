@@ -91,12 +91,22 @@ def interval_evidence(ns,policy,query,start,duration,vector):
     def passed(rs): return all(x['verified'] and x['within_bounds'] for x in rs)
     return {'generator_healthy':passed(results[n] for n in GENERATOR),'runtime_headroom':passed(results[n] for n in set(results)-GENERATOR-{'application_throttling'}), 'replicas_stable':passed(replicas.values()) and passed([results['pending_pods']]),'telemetry_verified':all(r['verified'] for r in [*results.values(),*replicas.values()]),'interval':{'start':start,'end':end,'step':step,'measurement_seconds':duration},'checks':results,'replicas':replicas}
 
+def add_process_evidence(result,run,start,duration,policy):
+    from process_evidence import verify_process_file
+    local=verify_process_file(run,start,duration,policy)
+    result['local_broker_process']=local
+    result['generator_healthy']=result['generator_healthy'] and local['verified'] and local['within_bounds']
+    result['telemetry_verified']=result['telemetry_verified'] and local['verified']
+    result['broker_host_checks_scope']='generator host aggregate proxies; local_broker_process is the independent process observation'
+    return result
+
 def evidence(ns,run,policy,query):
     from analyze_run import summarize
     run=pathlib.Path(run); summary=summarize(run)
     if not summary['complete']: raise ValueError('incomplete business probe')
     vector=json.loads((run.parent/(run.name+'.replicas.json')).read_text())
     result=interval_evidence(ns,policy,query,summary['measurement_origin'],summary['planned_seconds'],vector)
+    add_process_evidence(result,run,summary['measurement_origin'],summary['planned_seconds'],policy)
     m=json.loads((run/'measurement_summary.json').read_text())['metrics']
     def value(name,field):
         item=m.get(name,{}); raw=item.get(field,item.get('values',{}).get(field)); return float(raw) if raw is not None else None

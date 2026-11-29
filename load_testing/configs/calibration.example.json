@@ -44,10 +44,14 @@
         "destination": "shanghai",
         "trip_id": "G1234"
       }
+    ],
+    "environment_check_command": [
+      "python3",
+      "/REPLACE/load_testing/adapters/site_environment_check.py"
     ]
   },
-  "start_ips": 1,
-  "ceiling_ips": 20,
+  "start_ips": 12,
+  "ceiling_ips": 40,
   "probe_seconds": 180,
   "tolerance": 0.1,
   "repeats": 2,
@@ -84,9 +88,9 @@
     "/REPLACE/candidate-discovery"
   ],
   "scalable_max_replicas": {
-    "ts-travel-service": 4,
-    "ts-travel2-service": 4,
-    "ts-auth-service": 4
+    "ts-travel-service": 8,
+    "ts-travel2-service": 8,
+    "ts-auth-service": 8
   },
   "max_verified_vus": 300,
   "max_vu_restarts": 3,
@@ -95,6 +99,14 @@
   ],
   "rollout_timeout_seconds": 900,
   "adapter_timeout_seconds": 900,
-  "retain_candidate_replicas_between_probes": false,
-  "reset_hook_replica_only": false
+  "retain_candidate_replicas_between_probes": true,
+  "reset_hook_replica_only": true,
+  "adaptive": {
+    "min_ips": 1,
+    "max_probes": 32,
+    "candidate_limit": 5,
+    "min_expanded_gain_ratio": 0.25,
+    "min_expanded_gain_ips": 2,
+    "candidate_pool_limit": 12
+  }
 }

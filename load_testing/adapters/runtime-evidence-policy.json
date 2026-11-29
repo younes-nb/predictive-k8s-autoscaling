@@ -264,5 +264,10 @@
       "min": 0,
       "max": 0
     }
+  },
+  "local_broker_process": {
+    "max_gap_seconds": 3,
+    "max_cpu_fraction_of_affinity": 0.8,
+    "max_rss_fraction_of_host": 0.1
   }
 }
