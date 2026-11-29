@@ -6,6 +6,41 @@
 
 # PROGRESS
 
+## 2026-11-29/30 — Adaptive F5: valid C0/D0 but no CH (non-allowlisted bottleneck)
+- Adaptive run (b4cc940) + resume: C0=20.32 (2/2 healthy), D0=22.5 (2/2 degraded). Clean-state
+  diagnostic (orders=0) at 22.5: p90 703 ms, goodput 0.942 → D0 is genuine, not accumulation.
+- All 5 candidates (travel:4, travel+order:4, travel:2, order:4, order:8) failed to recover 22.5
+  → "no sufficient recoverable envelope". Base restored (no drift), no procs, trips/left 200.
+- Root cause: travel p90 1564 ms vs order 65 ms → downstream (seat/user/discovery) is the
+  bottleneck, not travel/order. Endpoint-only ranking can't surface seat (not in allowlist).
+- Recurring Nacos discovery defect: order-service (ephemeral, 500m CPU) unregisters under load →
+  seat "No instances available" → 500. Restart re-registers (trips/left 200) but recurs.
+- Evidence: /users/younes02/audit_results/f5_adaptive/{run,run_prestatefix_1845,diag225_out}.
+- BLOCKED on decision (allowlist+edge ranking vs accept vs Nacos fix). F6/F7 suspended.
+
+## 2026-11-29 — F5 state-check fix (volatile load output) + adaptive relaunch
+- First adaptive run (a49607d) failed at expanded0: 'application state changed between probes'.
+  Cause: new state_check.py hashed orders/contacts/orders_other, which the business profile
+  writes every probe (observed 0->36 orders). Fixed: fixture hash = 10 stable tables; orders/
+  contacts captured as audit volatile_counts, excluded from hash (no records deleted). 63/63 tests.
+  Committed b4cc940. Old run preserved as run_prestatefix_* (diagnostic, not a checkpoint).
+- Adaptive F5 relaunched (PID 2779105) at b4cc940, fresh run dir. Monitoring.
+
+## 2026-11-29 — Adaptive F5 patch applied + validated + adaptive run launched
+- Stopped calib_final18 (user request); base restored (no drift), no procs/HPA, evidence kept.
+- Applied `~/load_testing_adaptive_f5.patch` (82 KB) cleanly; merged with site changes
+  (preflight cold-start retry + collector hardening survived). 63/63 unittests, compileall OK,
+  all adapters/*.sh bash -n OK. Committed a49607d (pushed).
+- Verified on live cluster: state_check.py 13 tables/1923 rows stable (2866ff3e); reset.sh bulk
+  replica-only 0.57s; probe_evidence all-true incl local_broker_process (peak 0.074 cores/49MB);
+  env identity stable; merged policy (site 17 checks + local_broker_process).
+- Config /users/younes02/audit_results/f5_adaptive/calibration_adaptive.json: start 18/ceiling 40,
+  scalable_max 8 (travel/travel2/auth/order), retain+replica_only, adaptive max_probes 32,
+  candidate_limit 5, trace_requirement (canonical.csv, train 240/eval 60, stress 10/valley 5).
+- F5 adaptive launched (PID 2732507) → run dir /users/younes02/audit_results/f5_adaptive/run.
+  001 precheck 7.1s, reset 38.7s, in measurement, no errors. Monitoring on the fly.
+- F4 compatibility (final lifecycle) + F6/F7 remain.
+
 ## 2026-11-29 — F5 crashed (504 expanded0) → patch applied + validated + F5 relaunched
 - calib_final16 crashed at 034 expanded0 (504: warmup's 200 served by old pod, experiment.py
   strict preflight hit cold new ts-travel pod). Base restored (no drift), no procs, no HPA.
