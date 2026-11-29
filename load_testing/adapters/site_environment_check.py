@@ -32,9 +32,15 @@ def _kubectl(*args):
 def _git(repo, *args):
     return _run(['git', '-C', repo, *args]).strip()
 
-def _git_identity(repo):
+def _git_identity(repo, dirty_path=None):
     head = _git(repo, 'rev-parse', 'HEAD')
-    dirty = _git(repo, 'status', '--porcelain')
+    # Scope the dirty flag to the measurement code (default: whole repo). Tracking
+    # docs (PROGRESS/TASKS/BLOCKERS) and unrelated edits must NOT be misrepresented
+    # as infrastructure/measurement drift; the measurement-code hash is separate.
+    if dirty_path:
+        dirty = _git(repo, 'status', '--porcelain', '--', dirty_path)
+    else:
+        dirty = _git(repo, 'status', '--porcelain')
     return {'head': head, 'dirty': bool(dirty)}
 
 def _sha(path):
@@ -186,7 +192,7 @@ def collect():
         'cluster_revision': {**_git_identity(cluster_repo),
                              'addons_tree_sha256': _tree_hash(cluster_repo, ['lab-setup/roles/cluster_addons', 'lab-setup/roles/monitoring'])},
         'application_revision': {**_git_identity(app_repo)},
-        'research_revision': {**_git_identity(research_repo),
+        'research_revision': {**_git_identity(research_repo, dirty_path='load_testing'),
                               'workload_tree_sha256': _tree_hash(research_repo, ['load_testing'])},
         'hardware_and_roles': hw,
         'application_and_infra_images': images,
