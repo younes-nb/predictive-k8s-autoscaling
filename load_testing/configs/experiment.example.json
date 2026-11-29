@@ -1,0 +1,48 @@
+{
+  "host": "http://REPLACE-WITH-DISCOVERED-GATEWAY",
+  "seed_file": "/opt/loadgen/seeds/tt_users.json",
+  "vus": 300,
+  "session_count": 300,
+  "new_login_accounts": 100,
+  "auth": {
+    "concurrency": 8,
+    "prepare_rate": 0.5,
+    "renew_period": 2700,
+    "login_rate": 0.1,
+    "timeout": 10,
+    "min_ttl": 60,
+    "prepare_concurrency": 1,
+    "prepare_timeout": 30,
+    "prepare_max_duration": 1800,
+    "renewal_recovery_offsets": [
+      60,
+      180
+    ]
+  },
+  "workload": {
+    "mode": "trace",
+    "csv": "/opt/loadgen/nasa/canonical.csv",
+    "slice_manifest": "/opt/loadgen/nasa/slices.json",
+    "slice_role": "training",
+    "reference_ips": 100
+  },
+  "workload_profile": "business",
+  "workload_seed": 42,
+  "travel_date": "REPLACE-WITH-VALID-FUTURE-DATE",
+  "business_slo_ms": 2000,
+  "warmup": {
+    "ips": 1,
+    "seconds": 120
+  },
+  "preflight": true,
+  "drain": "120s",
+  "k6_bin": "/usr/local/bin/k6",
+  "travel_fixtures": [
+    {
+      "service": "travelservice",
+      "origin": "nanjing",
+      "destination": "shanghai",
+      "trip_id": "G1234"
+    }
+  ]
+}

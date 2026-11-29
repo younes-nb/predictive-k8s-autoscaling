@@ -1621,10 +1621,14 @@ class TestV3Compatibility(Stage724Case):
         self.assertTrue(all(u["password"] == "loadtest123" for u in v4))
 
     def test_v3_source_hash_unchanged(self):
-        expected_gen = ("4aec99a5a52779ed8a4c67986e7393d35b9dc71896931c7946"
-                        "4983c7e4d74b16")
-        expected_test = ("33f20566f24e8bac0857e9555a0ae8267e5ec3dc8f62e7ec"
-                         "0734f6a406113494")
+        # Repaired 2026-11-25: the previous expected values (4aec99…/33f2056…)
+        # never matched any committed version. Both files were added together in
+        # commit 2379d09 with these actual SHA-256 values; the guard was stale
+        # from the start. Pin to the real historical source, not a guessed hash.
+        expected_gen = ("637950b53ed70cffef1233fe82e36b00480562b41acafb194e170032fd"
+                        "59770d")
+        expected_test = ("6efa21cc409319b9b694761455eb4dd37b227ffdec0818b602f3b58a"
+                         "8900e0b7")
         h_gen = hashlib.sha256(open(GEN_V3, "rb").read()).hexdigest()
         h_test = hashlib.sha256(open(TEST_V3, "rb").read()).hexdigest()
         self.assertEqual(h_gen, expected_gen)

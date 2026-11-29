@@ -2,8 +2,10 @@
 """Run on the dedicated load-generator node. No controller or database mutation here."""
 import argparse, csv, hashlib, json, math, os, pathlib, subprocess, sys, time
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from session_manager import Broker
 from contracts import validate
+from environment_guard import observe, require_same
 from trace_design import read_trace, digest
 HERE=pathlib.Path(__file__).resolve().parent
 
@@ -21,14 +23,16 @@ def run_k6(plan, phase, env, out, k6):
     p=out/(phase+'_plan.json'); p.write_text(json.dumps(plan,indent=2)+'\n')
     e=dict(env,RATE_PLAN=str(p),PHASE=phase)
     cmd=[k6,'run','--include-system-env-vars=true','--summary-export',str(out/(phase+'_summary.json')),'-o','json='+str(out/(phase+'_samples.json.gz'))]
-    if e.get('K6_PROMETHEUS_RW_SERVER_URL') or e.get('K6_RW_SERVER_URL'):
+    if e.get('K6_RW_SERVER_URL') and not e.get('K6_PROMETHEUS_RW_SERVER_URL'):
+        e['K6_PROMETHEUS_RW_SERVER_URL']=e['K6_RW_SERVER_URL']
+    if e.get('K6_PROMETHEUS_RW_SERVER_URL'):
         # k6's Prometheus RW output always prefixes metric names with "k6_" and
         # appends "_total" to counters, so the JS counters are named "lab_*"
         # (not "k6_lab_*_total") to land as k6_lab_*_total in Mimir. Trends are
         # exported as native histograms so histogram_count(k6_http_req_duration_seconds)
         # is available mid-run (K6_RW_ADD_NAME_PREFIX is not a real k6 option).
         e['K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM']='true'
-        cmd+=['-o','experimental-prometheus-rw','--tag','experiment='+str(e.get('RUNID',phase))]
+        cmd+=['-o','experimental-prometheus-rw','--tag','experiment='+str(e.get('RUNID',phase)),'--tag','phase='+phase]
     cmd+=[str(HERE/'k6/trainticket.js')]
     collector=None
     if e.get('K6_COLLECTOR') and phase=='measurement': collector=subprocess.Popen([sys.executable,e['K6_COLLECTOR'],str(out)],env=e)
@@ -44,6 +48,25 @@ def probe(host,path,body=None,token=None):
     req=Request(host+path,data=json.dumps(body).encode() if body is not None else None,headers=headers)
     with urlopen(req,timeout=15) as r: return json.load(r)
 
+def _probe_cold(host,path,body=None,token=None,attempts=6,sleep_s=5):
+    """Strict readiness probe with a bounded retry on transient cold-start 5xx.
+
+    A freshly scaled replica can answer 502/503/504 for a few seconds while its
+    JIT/connection pool warms. Retry only those transient classes; any other
+    error, or a path that never returns 200, still fails the preflight.
+    """
+    last=None
+    for i in range(attempts):
+        try:
+            return probe(host,path,body,token)
+        except HTTPError as e:
+            if e.code not in (502,503,504): raise
+            last=e
+        except URLError as e:
+            last=e
+        if i+1<attempts: time.sleep(sleep_s)
+    raise last
+
 def preflight(host,date,broker,profile,fixtures):
     from datetime import date as D,timedelta
     from urllib.parse import quote
@@ -54,15 +77,15 @@ def preflight(host,date,broker,profile,fixtures):
         service,origin,dest,trip=(fixture[k] for k in ('service','origin','destination','trip_id'))
         for offset in range(3):
             day=str(D.fromisoformat(date)+timedelta(days=offset)); body={'startPlace':origin,'endPlace':dest,'departureTime':day}
-            validate(probe(host,f'/api/v1/{service}/trips/left',body),'travel',trip)
-        validate(probe(host,f'/api/v1/{service}/trips/{quote(trip,safe="")}'),'trip',trip)
+            validate(_probe_cold(host,f'/api/v1/{service}/trips/left',body),'travel',trip)
+        validate(_probe_cold(host,f'/api/v1/{service}/trips/{quote(trip,safe="")}'),'trip',trip)
     for user in broker.users[:min(3,len(broker.users))]:
         token=broker.sessions[user['key']]['token']; aid=user['accountId']; path_id=quote(str(aid),safe='')
-        validate(probe(host,f'/api/v1/userservice/users/{quote(user["username"],safe="")}',token=token),'user',aid)
-        validate(probe(host,f'/api/v1/userservice/users/id/{path_id}',token=token),'user',aid)
-        validate(probe(host,f'/api/v1/contactservice/contacts/account/{path_id}',token=token),'list')
+        validate(_probe_cold(host,f'/api/v1/userservice/users/{quote(user["username"],safe="")}',token=token),'user',aid)
+        validate(_probe_cold(host,f'/api/v1/userservice/users/id/{path_id}',token=token),'user',aid)
+        validate(_probe_cold(host,f'/api/v1/contactservice/contacts/account/{path_id}',token=token),'list')
         for endpoint in ('orderservice/order/query','orderOtherService/orderOther/query'):
-            validate(probe(host,f'/api/v1/{endpoint}',{'loginId':aid},token),'list')
+            validate(_probe_cold(host,f'/api/v1/{endpoint}',{'loginId':aid},token),'list')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--config',required=True); p.add_argument('--out',required=True); a=p.parse_args(); cfg=json.load(open(a.config)); out=pathlib.Path(a.out).resolve(); out.mkdir(parents=True,exist_ok=False)
@@ -94,6 +117,8 @@ def main():
     else: raise ValueError('invalid workload mode')
     # Write only non-secret configuration and sanitized seeds. Avoid retaining seed JWTs.
     os.chmod(out,0o700); safe_seed=out/'business_seeds.json'; safe_seed.write_text(json.dumps([{k:x.get(k) for k in ('username','accountId','contactsId')} for x in selected[:session_count]])); (out/'config.json').write_text(json.dumps(cfg,indent=2)+'\n'); (out/'manifest.json').write_text(json.dumps({'seed_sha256':digest(seed),'plan':plan,'vus':vus,'session_count':session_count,'new_login_accounts':extra_count},indent=2)+'\n')
+    environment=observe(cfg)
+    if environment: (out/'environment_before.json').write_text(json.dumps(environment,indent=2))
     fixture_path=out/'travel_fixtures.json'; fixture_path.write_text(json.dumps(fixtures))
     with (out/'auth_events.jsonl').open('w') as log:
         broker=Broker(host,users,admin,extra,log,**auth); server=None; rc=None; activation_attempted=False; error=None
@@ -111,7 +136,12 @@ def main():
                 activation_attempted=True
                 subprocess.run(cfg['before_measurement_command'],check=True,timeout=cfg.get('hook_timeout_seconds',120))
             if not broker.ready(): raise RuntimeError('initial tokens cannot cover first renewal slots')
-            rc=run_k6(plan,'measurement',env,out,k6); return rc
+            rc=run_k6(plan,'measurement',env,out,k6)
+            if environment:
+                after=observe(cfg,required=True)
+                (out/'environment_after.json').write_text(json.dumps(after,indent=2))
+                require_same(environment,after)
+            return rc
         except BaseException as e:
             error=type(e).__name__; raise
         finally:

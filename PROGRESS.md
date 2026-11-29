@@ -1,4 +1,24 @@
+## 2026-11-28 — F5 infrastructure-binding audit (read-only)
+- F5 PID 1455311 (calib_final4) running gen 2; config sha 10c8a96a; code hashes recorded.
+- F4/F5 auth EQUAL (renew 2700, login_rate 0.2, recovery [60,180], vus 200/session 500/new_login 100, seed f0ff92a7).
+- Telemetry policy: Mimir, step 15, canonical cAdvisor; throttling age fixed. Latent: rabbitmq/database/gateway age_expr need container_id join (fix after F5).
+- DECISION: continue F5; apply infrastructure_binding patch after it exits.
+
 # PROGRESS
+
+## 2026-11-29 — F5 efficiency audit (read-only) + decision
+- Audited live `calib_final16` (PID 2388338) at 7h46m: gen 2 (VU 200→500 restart done in gen1,
+  budget 3), probe 034_g2_expanded0 `{ts-travel-service:2}` @24 ips/180 s; child experiment.py alive.
+- Candidate budget = 3 expanded (6 probes): expanded0 {travel:2}, expanded1 {order:2},
+  expanded2 {travel:2,travel2:2}; each recovered candidate triggers a full capacity_search (24→40).
+- Stage ~13.6 min/probe (mtimes 06:39/06:52/07:06/07:19). Validity OK: 033 k6_exit 0, 4319 iters,
+  0 failed/timeout, state hash stable, f5p.log no errors.
+- reset.sh verified replica-only (`application_state_restored:false`) → retention scientifically
+  justified (patch §3). Infra predates run (predictive cbacaf1, collector d589e0e).
+- DECISION: valid + progressing + final phase + not stuck + restart budget OK → let finish
+  provisionally; do NOT terminate. Efficiency patch (retention/known_healthy/env-guard) applied
+  AFTER exit, not by discarding 7h46m of valid measurements.
+- Tracking files updated (TASKS/PROGRESS/BLOCKERS). F6/F7 suspended pending final acceptance.
 
 ## 2026-11-27 — Final telemetry patch (cluster-final-telemetry-c64c881)
 - Phase 0: patch SHA 3a8221e4… applied; static_validate/unittest(20)/pinned-quickstart PASS.

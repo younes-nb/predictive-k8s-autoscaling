@@ -11,6 +11,12 @@ Sections (all nonempty): cluster_revision, application_revision,
 research_revision, hardware_and_roles, application_and_infra_images,
 resources_and_placement, network_and_gateway, database_and_discovery,
 monitoring_and_policy, loadgen_and_tools.
+
+Identity is replica-independent: live image *digests* are deduplicated per
+(workload, container); hardware/roles cover every k8s node plus the loadgen and
+monitoring hosts; readiness/placement, gateway VIP/routes, shared DB/discovery
+and the exact telemetry policy hash are captured. Missing material evidence
+(e.g. absent policy file, unreachable monitoring host) fails closed.
 """
 import hashlib, json, os, re, subprocess, sys
 
@@ -38,6 +44,15 @@ def _sha(path):
             h.update(chunk)
     return h.hexdigest()
 
+def _mem_bytes(q):
+    """Parse a k8s memory quantity (e.g. '65841380Ki', '251Gi') to bytes."""
+    m = re.fullmatch(r'(\d+)(Ki|Mi|Gi|Ti|K|M|G|T)?', str(q))
+    if not m:
+        raise RuntimeError('unparseable memory quantity: ' + str(q))
+    n = int(m.group(1)); unit = m.group(2)
+    return n * {'Ki': 1024, 'Mi': 1024**2, 'Gi': 1024**3, 'Ti': 1024**4,
+                'K': 1000, 'M': 1000**2, 'G': 1000**3, 'T': 1000**4, None: 1}[unit]
+
 def _tree_hash(repo, subdirs):
     """Stable hash of tracked files under the given subdirs (code/config identity)."""
     h = hashlib.sha256()
@@ -48,21 +63,76 @@ def _tree_hash(repo, subdirs):
             h.update(f.encode() + b'\0' + _sha(p).encode() + b'\n')
     return h.hexdigest()
 
+def _host_hw(hostname, cores, mem_bytes, kernel, os_image, roles):
+    return {'hostname': hostname, 'cpu_count': int(cores), 'memory_bytes': int(mem_bytes),
+            'kernel': kernel, 'os_image': os_image, 'roles': sorted(roles)}
+
+def _local_hw():
+    cores = _run(['nproc']).strip()
+    mem = _run(['bash', '-c', "awk '/MemTotal/{print $2*1024}' /proc/meminfo"]).strip()
+    kernel = _run(['uname', '-r']).strip()
+    osi = _run(['bash', '-c', '. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME"']).strip()
+    return _host_hw(_run(['hostname']).strip(), cores, mem, kernel, osi, ['loadgen'])
+
+def _remote_hw(host, roles):
+    out = _run(['ssh', '-o', 'ConnectTimeout=8', '-o', 'BatchMode=yes', host,
+                'echo "$(hostname) $(nproc) $(awk \'/MemTotal/{print $2*1024}\' /proc/meminfo) '
+                '$(uname -r) $(. /etc/os-release 2>/dev/null; echo $PRETTY_NAME)"'], timeout=25)
+    parts = out.split(None, 4)
+    if len(parts) != 5:
+        raise RuntimeError('unparseable remote hardware from ' + host)
+    return _host_hw(parts[0], parts[1], parts[2], parts[3], parts[4], roles)
+
+def _image_digests(ns):
+    """Map deployment -> {container: imageID digest}, deduped, replica-independent.
+
+    Resolves pod -> ReplicaSet -> Deployment via ownerReferences so no pod names
+    or counts enter the identity; only the stable image digest per container.
+    """
+    rs = _kubectl('-n', ns, 'get', 'replicasets')['items']
+    rs_to_deploy = {}
+    for r in rs:
+        for o in r['metadata'].get('ownerReferences', []):
+            if o.get('kind') == 'Deployment':
+                rs_to_deploy[r['metadata']['name']] = o['name']
+    pods = _kubectl('-n', ns, 'get', 'pods')['items']
+    digests = {}
+    for p in pods:
+        deploy = None
+        for o in p['metadata'].get('ownerReferences', []):
+            if o.get('kind') == 'ReplicaSet':
+                deploy = rs_to_deploy.get(o['name'])
+        if not deploy:
+            continue
+        for cs in p['status'].get('containerStatuses', []):
+            img = cs.get('imageID') or cs.get('image')
+            if img:
+                digests.setdefault(deploy, {}).setdefault(cs['name'], set()).add(img)
+    # collapse sets to a sorted list (singleton at a settled boundary)
+    return {d: {c: sorted(v) for c, v in cs.items()} for d, cs in digests.items()}
+
 def collect():
     cluster_repo = os.environ.get('CLUSTER_REPO', '/users/younes02/cluster-repo')
     app_repo = os.environ.get('APP_REPO', '/users/younes02/train-ticket')
     research_repo = os.environ.get('RESEARCH_REPO', '/users/younes02/predictive-k8s-autoscaling')
     policy = os.environ.get('RUNTIME_POLICY', '/tmp/opencode/runtime-evidence-policy.json')
     ns = os.environ.get('TT_NAMESPACE', 'train-ticket')
+    mon_host = os.environ.get('MONITORING_HOST', 'mon1')
+
+    if not os.path.isfile(policy):
+        raise RuntimeError('runtime evidence policy missing: ' + policy)
+    policy_hash = _sha(policy)
 
     nodes = _kubectl('get', 'nodes')['items']
     hw = {}
     for n in nodes:
         m = n['metadata']; s = n['status']
         roles = sorted(k.split('/')[-1] for k in m['labels'] if k.startswith('node-role.kubernetes.io/'))
-        hw[m['name']] = {'cpu': s['capacity']['cpu'], 'memory': s['capacity']['memory'],
-                         'roles': roles, 'kernel': s['nodeInfo']['kernelVersion'],
-                         'os_image': s['nodeInfo']['osImage']}
+        hw[m['name']] = _host_hw(m['name'], s['capacity']['cpu'], _mem_bytes(s['capacity']['memory']),
+                                 s['nodeInfo']['kernelVersion'], s['nodeInfo']['osImage'], roles)
+    # loadgen (local) and monitoring host are required, replica-independent roles.
+    hw['loadgen'] = _local_hw()
+    hw[mon_host] = _remote_hw(mon_host, ['monitoring'])
 
     deps = _kubectl('-n', ns, 'get', 'deployments')['items']
     images, resources = {}, {}
@@ -72,26 +142,44 @@ def collect():
         res = {}
         for c in spec['containers']:
             res[c['name']] = {'requests': c.get('resources', {}).get('requests', {}),
-                              'limits': c.get('resources', {}).get('limits', {})}
-        resources[name] = res
+                              'limits': c.get('resources', {}).get('limits', {}),
+                              'readiness': c.get('readinessProbe'),
+                              'liveness': c.get('livenessProbe')}
         if spec.get('nodeSelector'):
-            resources[name]['nodeSelector'] = spec['nodeSelector']
+            res['nodeSelector'] = spec['nodeSelector']
+        if spec.get('affinity'):
+            res['affinity'] = spec['affinity']
+        if spec.get('tolerations'):
+            res['tolerations'] = spec['tolerations']
+        resources[name] = res
+    # live image digests (replica-independent) augment the template tags.
+    live_digests = _image_digests(ns)
 
     sts = _kubectl('-n', ns, 'get', 'statefulsets')['items']
     db = {}
     for s in sts:
         name = s['metadata']['name']; spec = s['spec']['template']['spec']
         db[name] = {'images': sorted({c['image'] for c in spec['containers']}),
-                    'service_name': s['spec'].get('serviceName')}
+                    'service_name': s['spec'].get('serviceName'),
+                    'replicas': s['spec'].get('replicas')}
 
     gw = _kubectl('-n', 'envoy-gateway-system', 'get', 'svc')['items']
     gateway = sorted({(g['metadata']['name'], g['spec'].get('type'),
-                       g['spec'].get('clusterIP')) for g in gw})
+                       g['spec'].get('clusterIP'),
+                       tuple(sorted(g['spec'].get('externalIPs', []) or
+                                    [i['ip'] for i in g['spec'].get('loadBalancer', {}).get('ingress', []) if 'ip' in i])))
+                      for g in gw})
     cni = sorted({p['metadata']['name'].split('-')[0] for p in
                   _kubectl('-n', 'kube-system', 'get', 'pods')['items']
                   if re.match(r'calico|cilium', p['metadata']['name'])})
 
-    policy_hash = _sha(policy) if os.path.isfile(policy) else None
+    # monitoring configuration: collector scrape interval + backend endpoints.
+    alloy_cm = _kubectl('-n', 'monitoring', 'get', 'configmap', 'alloy-conf')['data']
+    scrape_intervals = sorted(set(re.findall(r'interval\s*=\s*"([^"]+)"', alloy_cm.get('config.alloy', ''))))
+    monitoring = {'runtime_policy_sha256': policy_hash,
+                  'mimir': os.environ.get('MIMIR', 'http://10.10.1.2:18080'),
+                  'alloy_scrape_intervals': scrape_intervals}
+
     k6v = _run(['k6', 'version']).strip()
 
     identity = {
@@ -105,14 +193,17 @@ def collect():
         'resources_and_placement': resources,
         'network_and_gateway': {'gateway_services': gateway, 'cni': cni},
         'database_and_discovery': db,
-        'monitoring_and_policy': {'runtime_policy_sha256': policy_hash,
-                                  'mimir': os.environ.get('MIMIR', 'http://10.10.1.2:18080')},
+        'monitoring_and_policy': monitoring,
         'loadgen_and_tools': {'k6_version': k6v.split('(')[0].strip()},
     }
     # fail closed on any empty required section
     for k, v in identity.items():
         if not v:
             raise RuntimeError('empty identity section: ' + k)
+    if not live_digests:
+        raise RuntimeError('no live image digests resolved')
+    identity['application_and_infra_images'] = {
+        'template_tags': images, 'live_digests': live_digests}
     return {'environment_verified': True, 'identity': identity}
 
 def main():

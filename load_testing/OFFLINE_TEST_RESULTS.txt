@@ -1,0 +1,11 @@
+test_capacity (test_design.DesignTests.test_capacity) ... ok
+test_independent_auth_schedule (test_design.DesignTests.test_independent_auth_schedule) ... ok
+test_login_broker_http (test_design.DesignTests.test_login_broker_http) ... ok
+test_offered_accounting (test_design.DesignTests.test_offered_accounting) ... ok
+test_trace_and_chronology (test_design.DesignTests.test_trace_and_chronology) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.029s
+
+OK
+Python compile, Node ES-module syntax and Bash syntax: PASS
