@@ -6,6 +6,12 @@
 
 # PROGRESS
 
+## 2026-11-30 — F4 revalidation @310 VUs PASS
+- experiment.py 2880s @2 ips, 310 VUs, 500 sessions: 5759 iters, 0 failed.
+  lifecycle_verified=True, issues=[]; delivery+schedule verified; env before/after MATCH (35b9027a).
+- F4 compatible with the 310-VU final contract (F6 prerequisite). F6 still blocked (F5 no envelope).
+- Evidence: /users/younes02/audit_results/f5_adaptive/f4_310.
+
 ## 2026-11-30 — auth:8 tested at D0=22.67 (reviewer gap closed): 2/2 degraded
 - Scaled auth 1→8 (Ready 430s). experiment.py @22.67 (310 VUs, 180s) x2:
   m1 p90 343 ms goodput 0.991; m2 p90 389 ms goodput 0.972. Both >200 ms → DEGRADED.

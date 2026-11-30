@@ -17,6 +17,8 @@
   DB/discovery fix; (C) accept NOT CERTIFIED.
 
 ## Resolved this session
+- **F4 revalidation @310 VUs PASS:** lifecycle_verified=True, issues=[], delivery+schedule verified,
+  env before/after MATCH (35b9027a). F4 compatible with the 310-VU contract (F6 prerequisite).
 - Memory telemetry: raw COMPLETE; instant selectors failed; fixed 4 policy exprs to paired [30s]
   (sha ceebc3ac). probe_evidence on invalid 010 now all-true. Root cause = query/lookback.
 - auth:8 tested at D0=22.67 (reviewer gap closed): 2/2 degraded.
