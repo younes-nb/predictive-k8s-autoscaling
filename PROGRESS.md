@@ -6,6 +6,15 @@
 
 # PROGRESS
 
+## 2026-11-30 — auth:8 tested at D0=22.67 (reviewer gap closed): 2/2 degraded
+- Scaled auth 1→8 (Ready 430s). experiment.py @22.67 (310 VUs, 180s) x2:
+  m1 p90 343 ms goodput 0.991; m2 p90 389 ms goodput 0.972. Both >200 ms → DEGRADED.
+- => auth:8 (strongest candidate) does NOT recover D0=22.67. Envelope fully exhausted.
+- Geometry min CH: 26.833 (D0=18.12) / 33.583 (D0=22.67). Cluster scalable capacity below this.
+- Base restored (auth:1, no drift), 0 not-ready, gateway 200, no procs.
+- F5 NOT CERTIFIED (non-scalable shared bottleneck). F4 revalidation at 310 VUs pending; F6 blocked.
+- Evidence: /users/younes02/audit_results/f5_adaptive/auth8_2267_m{1,2}.
+
 ## 2026-11-30 — F5 targeted verification: NOT CERTIFIED (non-scalable shared bottleneck)
 - Telemetry FIXED: memory audit showed raw COMPLETE, instant selectors failed; 4 policy exprs →
   paired [30s] (sha ceebc3ac); probe_evidence on invalid 010 now all-true.
