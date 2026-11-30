@@ -6,6 +6,33 @@
 
 # PROGRESS
 
+## 2026-11-30 — F5 targeted verification: NOT CERTIFIED (non-scalable shared bottleneck)
+- Telemetry FIXED: memory audit showed raw COMPLETE, instant selectors failed; 4 policy exprs →
+  paired [30s] (sha ceebc3ac); probe_evidence on invalid 010 now all-true.
+- Geometry: min CH=26.833 (D0=18.12); for D0=22.67 target 36.28.
+- Targeted runs (310 VUs, ceiling 40, start 17.02, hint 22.67): C0=19.02 (2/2), D0=22.67 (2/2).
+  Candidates travel:4, travel:2, auth:4, seat:4, travel:8/combined ALL fail D0 → no envelope.
+- Root cause: non-scalable shared bottleneck (scaling travel/auth/seat doesn't recover D0).
+- F4 (200 VUs) must be revalidated at 310 VUs before F6.
+- Base restored (no drift), 0 not-ready, gateway 200, no procs. Evidence: f5_adaptive/targeted_run.
+- F6/F7/F8 official runs SUSPENDED. NOT CERTIFIED (no fabricated PASS).
+
+## 2026-11-30 — F5 diagnostics: root cause = instant selectors; geometry min CH=26.83; targeted run
+- Worktree f5diag: applied f5_diagnostics patch (memory_telemetry_audit, audit_trace_geometry, +3 tests)
+  → 70/70 tests. Main tree checkpoint identity preserved.
+- Memory audit (010/011 invalid 29 ips + valid 18): raw data COMPLETE (raw_coverage_verified=true,
+  31 samples, 5-15s gaps); ORIGINAL instant-vector exprs FAIL ("incomplete or duplicate samples");
+  proposed paired-window [30s] both operands WORKS. Valid 18 ips passes original. => query/lookback
+  defect, NOT data loss. Fixed 4 policy exprs (generator/broker/cluster memory + storage) to
+  min_over_time(num)/max_over_time(den) [30s]; new policy sha ceebc3ac. probe_evidence on 010 now
+  telemetry_verified/generator_healthy/runtime_headroom/replicas_stable all TRUE.
+- 010/011 (auth:8 @29.0) actual: p90 737/757 ms (>200 degraded), goodput 0.965. So 29.0 genuinely
+  not recovered (telemetry was invalid, response degraded).
+- Geometry audit: MINIMUM required CH = 26.833 it/s (reference 90.58=5xD0), NOT 29.0 (gain-ladder
+  over-selection). Target set to ~26.9 (gain 0.485) + margin.
+- Targeted run (calibration_targeted.json): start 17.02, hint 18.12, gain_ladder [0.485], new journal.
+  Re-confirms C0/D0 (~4 probes) + tests auth candidates at D0/26.9 with early stop. PID 3126445.
+
 ## 2026-11-30 — Nominal F5 run: valid C0/D0, CH blocked by telemetry gap (NOT CERTIFIED)
 - Collectors validated (short 18 ips/180s): discovery_stable=true (problems=[]), edge ranking
   verified (auth/travel top). Sampler writes valid Nacos membership.
