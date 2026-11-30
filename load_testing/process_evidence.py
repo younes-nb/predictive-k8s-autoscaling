@@ -1,7 +1,7 @@
 """Linux local broker/orchestrator resource samples, independent of k6 subprocesses.
 No process arguments, environment variables, credentials, or token material are recorded.
 """
-import json, math, os, threading, time
+import json, math, os, subprocess, threading, time
 from pathlib import Path
 
 
@@ -75,3 +75,31 @@ def verify_process_file(run,start,duration,policy):
         return verify_process_rows(rows,start,duration,policy['local_broker_process'])
     except (OSError,ValueError,KeyError,TypeError,AttributeError) as e:
         return {'verified':False,'within_bounds':False,'error_class':type(e).__name__}
+
+
+class DiscoverySampler:
+    """Contemporaneous Nacos membership sampler for discovery-stability evidence.
+    Polls order/seat/travel healthy instance counts; writes JSONL. Read-only."""
+    def __init__(self, path, services=('ts-order-service','ts-seat-service','ts-travel-service'), period=10):
+        self.path=Path(path); self.services=services; self.period=period; self._stop=False; self._t=None
+    def _poll(self):
+        rec={'ts':time.time(),'nacos':{}}
+        kubectl=os.environ.get('KUBECTL') or os.path.expanduser('~/.local/bin/kubectl')
+        for svc in self.services:
+            try:
+                raw=subprocess.check_output([kubectl,'-n','train-ticket','exec','nacos-0','-c','k8snacos','--','sh','-c',
+                    f'curl -s "http://127.0.0.1:8848/nacos/v1/ns/instance/list?serviceName={svc}"'],text=True,timeout=15)
+                d=json.loads(raw); hosts=d.get('hosts',[])
+                rec['nacos'][svc]={'hosts':len(hosts),'healthy':sum(1 for h in hosts if h.get('healthy'))}
+            except Exception as e:
+                rec['nacos'][svc]={'error':type(e).__name__}
+        with self.path.open('a') as f: f.write(json.dumps(rec)+'\n')
+    def _loop(self):
+        while not self._stop:
+            self._poll(); time.sleep(self.period)
+    def start(self):
+        import threading
+        self._t=threading.Thread(target=self._loop,daemon=True); self._t.start(); return self
+    def close(self):
+        self._stop=True
+        if self._t: self._t.join(timeout=self.period+5)

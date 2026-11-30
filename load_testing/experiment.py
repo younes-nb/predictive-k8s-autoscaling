@@ -4,7 +4,7 @@ import argparse, csv, hashlib, json, math, os, pathlib, subprocess, sys, time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from session_manager import Broker
-from process_evidence import ProcessSampler
+from process_evidence import ProcessSampler, DiscoverySampler
 from contracts import validate
 from environment_guard import observe, require_same
 from trace_design import read_trace, digest
@@ -123,9 +123,10 @@ def main():
     fixture_path=out/'travel_fixtures.json'; fixture_path.write_text(json.dumps(fixtures))
     with (out/'auth_events.jsonl').open('w') as log:
         broker=Broker(host,users,admin,extra,log,**auth); server=None; rc=None; activation_attempted=False; error=None
-        sampler=None
+        sampler=None; dsampler=None
         try:
             sampler=ProcessSampler(out/'local_broker_process.jsonl').start()
+            dsampler=DiscoverySampler(out/'discovery_samples.jsonl').start()
             broker.prepare(); server=broker.server();
             if cfg.get('preflight',True): preflight(host,cfg['travel_date'],broker,profile,fixtures)
             elif not cfg.get('development_only',False): raise ValueError('preflight bypass requires development_only=true')
@@ -161,4 +162,5 @@ def main():
                     if server: server.shutdown(); server.server_close()
                 finally:
                     if sampler: sampler.close()
+                    if dsampler: dsampler.close()
 if __name__=='__main__': sys.exit(main())
