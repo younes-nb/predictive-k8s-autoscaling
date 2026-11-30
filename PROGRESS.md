@@ -6,6 +6,35 @@
 
 # PROGRESS
 
+## 2026-11-30 — Nominal F5 run: valid C0/D0, CH blocked by telemetry gap (NOT CERTIFIED)
+- Collectors validated (short 18 ips/180s): discovery_stable=true (problems=[]), edge ranking
+  verified (auth/travel top). Sampler writes valid Nacos membership.
+- F5 nominal (bounded, edge-guided, require_stable_discovery + require_edge_candidate_evidence):
+  C0=17.02 (2/2 healthy), D0=18.12 (2/2 degraded). Edge ranking → auth. auth:4 recovers D0 but
+  not CH=29.0; auth:8 at CH=29.0 INVALID 2x (memory telemetry absent during 29.0 load; k6 0 failed,
+  0 drops, replicas stable). Resume replayed 9 probes, re-tried CH, same telemetry gap.
+- Limiting condition: CH=29.0 (trace geometry) → Alloy/cadvisor memory-series gap under load →
+  runtime_headroom unverifiable. NOT a capacity result; F5 NOT CERTIFIED (no fabricated PASS).
+- Base restored (no drift), 0 not-ready, no procs, memory metrics present at idle (795 series).
+- Evidence: /users/younes02/audit_results/f5_adaptive/nominal_run (+ .bak). Commits 7053d80, 666c23c.
+- F6/F7/F8 official runs SUSPENDED.
+
+## 2026-11-30 — Nominal-capacity: diagnostics + collectors + config (no full run yet)
+- Discovery diagnostics (short, controlled): 600 s @ 22.5 it/s → discovery STABLE (219 samples,
+  0 anomalies, order/seat Nacos 1/1); p90 390 ms, goodput 0.986. Constant load does NOT drop
+  discovery. Order scale 1→4: 3 new pods not Ready in 300 s (~7 min cold start, like travel);
+  original pod stays Ready (server Nacos 1/1). => F5 "No instances available" is CLIENT-side
+  (seat Ribbon) staleness during scaling transitions, not CPU/heartbeat. Fix = require_stable_discovery
+  gate (reject unstable probes), NOT CPU/heartbeat changes.
+- Applied nominal_capacity patch (7053d80): degraded-rate hint, edge+discovery hooks, 67 tests.
+- Implemented collectors (666c23c): service_candidate_evidence.py (Beyla server-side p90 ranking),
+  discovery_evidence.py (Nacos membership stability), DiscoverySampler wired into experiment.py.
+- Config calibration_nominal.json: start 20.32, hint 22.5, scalable_max=8 for 13 services
+  (travel/travel2/auth/order/user/basic/contacts/price/route/seat/order-other/train/station),
+  require_stable_discovery + require_edge_candidate_evidence.
+- Short validation (18 ips/180 s) running to confirm sampler + both collectors end-to-end.
+- F6/F7/F8 official runs SUSPENDED. Next: bounded F5 confirmation, then report.
+
 ## 2026-11-29/30 — Adaptive F5: valid C0/D0 but no CH (non-allowlisted bottleneck)
 - Adaptive run (b4cc940) + resume: C0=20.32 (2/2 healthy), D0=22.5 (2/2 degraded). Clean-state
   diagnostic (orders=0) at 22.5: p90 703 ms, goodput 0.942 → D0 is genuine, not accumulation.
