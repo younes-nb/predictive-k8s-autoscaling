@@ -10,6 +10,7 @@ from f4_acceptance import validate_auth_contract
 from environment_guard import observe, require_same
 from adaptive_calibration import ProbeBook, initial_search, expanded_search, target_rate, replica_candidates, trace_target, next_candidate, candidate_feedback
 from calibration_checkpoint import Checkpoint, atomic_json, file_hash
+from calibration_site_evidence import verify_discovery, verify_candidates
 HERE=pathlib.Path(__file__).resolve().parent
 cfg_global={}
 
@@ -134,6 +135,11 @@ def main():
     if type(probe_budget) is not int or probe_budget<8: raise ValueError('adaptive max_probes must be >=8')
     if any(type(v) is not int or not 1<=v<=8 or n not in base or not 1<=base[n]<=v for n,v in cfg['scalable_max_replicas'].items()):
         raise ValueError('scalable deployments must obey the fixed 1–8 replica bounds')
+    require_discovery=cfg.get('require_stable_discovery',False)
+    require_edges=cfg.get('require_edge_candidate_evidence',False)
+    if type(require_discovery) is not bool or type(require_edges) is not bool: raise ValueError('invalid site evidence policy')
+    if require_discovery and not cfg.get('discovery_evidence_command'): raise ValueError('discovery evidence adapter required')
+    if require_edges and not cfg.get('service_candidate_evidence_command'): raise ValueError('downstream evidence adapter required')
     previous_vector=None
     retain=cfg.get("retain_candidate_replicas_between_probes",False)
     if type(retain) is not bool: raise ValueError("invalid replica retention setting")
@@ -167,6 +173,7 @@ def main():
             verify_environment();verify_controllers()
             current_state=adapter('state_check_command',ns)
             if digest(exp['seed_file'])!=seed_hash or current_state.get('state_verified') is not True or current_state.get('fixture_state_sha256')!=state_baseline: raise RuntimeError('checkpoint state drift')
+            if require_discovery: verify_discovery(cached.get('discovery_evidence'),cached['summary'])
             log.append(dict(cached,reused_checkpoint=True));atomic_json(out/'probes.json',log)
             if 'resize_to' in cached: raise ResizeRequired(cached['resize_to'])
             return cached['healthy']
@@ -211,6 +218,11 @@ def main():
         if evidence.get('runtime_headroom') is not True: raise RuntimeError('shared-resource headroom failed; investigate, do not classify as application capacity')
         interval=evidence.get('interval',{})
         if not isinstance(interval.get('start'),(int,float)) or not math.isfinite(interval['start']) or abs(interval['start']-s['measurement_origin'])>.25 or interval.get('measurement_seconds')!=s['planned_seconds']: raise RuntimeError('probe evidence interval mismatch')
+        if require_discovery:
+            discovery=adapter('discovery_evidence_command',ns,path)
+            record['discovery_evidence']=discovery
+            atomic_json(path/'discovery_evidence.json',discovery);save()
+            verify_discovery(discovery,s)
         if s['drop_ratio']>limits['max_drop_ratio']:
             if evidence.get('vu_exhaustion') is not True: raise RuntimeError('drops not demonstrated to be VU exhaustion')
             budget=next_vu_budget(exp['vus'],exp.get('session_count',exp['vus']),cfg.get('max_verified_vus',exp['vus']),rate,s['business_p95_ms'],cfg.get('vu_safety',1.5))
@@ -231,7 +243,7 @@ def main():
             generation+=1; generation_start=len(log)
             try:
                 initial_book=book(base,f'g{generation}_initial')
-                c0=initial_search(initial_book,cfg['start_ips'],cfg['ceiling_ips'],cfg.get('tolerance',.1),adaptive.get('min_ips',1))
+                c0=initial_search(initial_book,cfg['start_ips'],cfg['ceiling_ips'],cfg.get('tolerance',.1),adaptive.get('min_ips',1),adaptive.get('initial_degraded_hint_ips'))
                 degraded=[p for p in log[generation_start:] if p.get('healthy') is False and p['rate']==c0['degraded']]
                 target=target_rate(c0['degraded'],cfg['ceiling_ips'],adaptive.get('min_expanded_gain_ratio',.25),adaptive.get('min_expanded_gain_ips',2))
                 trace_design=None
@@ -239,11 +251,19 @@ def main():
                     if digest(trace_req['canonical_csv'])!=trace_sha: raise RuntimeError('canonical trace changed')
                     target,trace_design=trace_target(c0,target,cfg['ceiling_ips'],limits,trace_req)
                     atomic_json(out/f'g{generation}_trace_design_candidate.json',trace_design)
-                ranked=[]
+                ranked=[]; raw_edge_rank=[]
+                if cfg.get('service_candidate_evidence_command'):
+                    # Collect synchronized edge evidence explicitly, rather than
+                    # hoping a site process happened to write the input file.
+                    edge=adapter('service_candidate_evidence_command',ns,degraded[-1]['path'])
+                    atomic_json(out/f'g{generation}_service_candidate_evidence.json',edge)
+                    ranked=verify_candidates(edge,degraded[-1]['summary'],cfg['scalable_max_replicas'])
+                    raw_edge_rank=edge['ranked_services']
                 if cfg.get('candidate_discovery_command'):
                     rank=adapter('candidate_discovery_command',ns,degraded[-1]['path'])
                     (out/f'g{generation}_candidate_ranking.json').write_text(json.dumps(rank,indent=2))
-                    ranked=rank['ranked_services']
+                    ranked=list(dict.fromkeys(ranked+rank['ranked_services']))
+                atomic_json(out/f'g{generation}_candidate_eligibility.json',{'ranked':ranked,'eligible':[n for n in ranked if n in cfg['scalable_max_replicas']],'excluded':list(dict.fromkeys(n for n in raw_edge_rank+ranked if n not in cfg['scalable_max_replicas']))})
                 candidate_limit=adaptive.get('candidate_limit',5)
                 pool_limit=adaptive.get('candidate_pool_limit',12)
                 if type(candidate_limit) is not int or type(pool_limit) is not int or not 1<=candidate_limit<=pool_limit<=32: raise ValueError('invalid candidate budget')

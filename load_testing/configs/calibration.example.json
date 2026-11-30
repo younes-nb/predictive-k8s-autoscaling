@@ -90,7 +90,9 @@
   "scalable_max_replicas": {
     "ts-travel-service": 8,
     "ts-travel2-service": 8,
-    "ts-auth-service": 8
+    "ts-auth-service": 8,
+    "ts-seat-service": 8,
+    "ts-order-service": 8
   },
   "max_verified_vus": 300,
   "max_vu_restarts": 3,
@@ -108,5 +110,13 @@
     "min_expanded_gain_ratio": 0.25,
     "min_expanded_gain_ips": 2,
     "candidate_pool_limit": 12
-  }
+  },
+  "require_stable_discovery": true,
+  "discovery_evidence_command": [
+    "/REPLACE/discovery-evidence"
+  ],
+  "require_edge_candidate_evidence": true,
+  "service_candidate_evidence_command": [
+    "/REPLACE/service-edge-evidence"
+  ]
 }

@@ -26,7 +26,8 @@ ARTIFACTS=('config.json','manifest.json','measurement_plan.json','measurement_su
 
 def artifact_hashes(path):
     names=list(ARTIFACTS)
-    if (Path(path)/'interval_telemetry.jsonl').exists(): names.append('interval_telemetry.jsonl')
+    for optional in ('interval_telemetry.jsonl','discovery_evidence.json'):
+        if (Path(path)/optional).exists(): names.append(optional)
     return {name:file_hash(Path(path)/name) for name in names}
 
 

@@ -40,10 +40,13 @@ class ProbeBook:
         return quantize(low+(high-low)*frac)
 
 
-def initial_search(book, start, ceiling, tolerance=.1, min_rate=1):
+def initial_search(book, start, ceiling, tolerance=.1, min_rate=1, degraded_hint=None):
     start,ceiling,min_rate = map(quantize,(start,ceiling,min_rate))
     if not 0 < min_rate <= start <= ceiling or not 0<tolerance<1:
         raise ValueError('invalid adaptive search bounds')
+    if degraded_hint is not None:
+        degraded_hint=quantize(degraded_hint)
+        if not start<degraded_hint<=ceiling: raise ValueError('invalid initial degraded-rate hint')
     # One screening probe per rate, confirmation only for final anchors.
     # Mixed rates remain uncertain; never use one as reproducible degradation.
     while True:
@@ -59,7 +62,8 @@ def initial_search(book, start, ceiling, tolerance=.1, min_rate=1):
             book.test(rate); continue
         if high is None:
             if low==ceiling: raise RuntimeError('initial boundary not bracketed below ceiling')
-            book.test(min(ceiling,quantize(low*2))); continue
+            rate=degraded_hint if degraded_hint is not None and low<degraded_hint and degraded_hint not in book.rows else min(ceiling,quantize(low*2))
+            book.test(rate); continue
         if high-low > max(1/60,high*tolerance):
             mid=book.next_rate(low,high)
             if low<mid<high and mid not in book.rows:
@@ -176,6 +180,10 @@ def next_candidate(queue, feedback):
                 priority+=3 if prior['improved'] else -3
             elif prior['improved']:
                 priority+=1
+            else:
+                # Prefer an untested single service over combining a
+                # demonstrated ineffective intervention with another service.
+                priority-=1
         return priority
     if not queue: raise ValueError('empty candidate pool')
     return max(queue,key=score)
