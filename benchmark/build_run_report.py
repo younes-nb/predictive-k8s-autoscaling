@@ -697,7 +697,7 @@ class Report:
             if _s.get("outage_rate") == _s.get("outage_rate"):
                 bits.append(f"outage {_s['outage_rate']:.1f} %")
             _it = r.k6("iterations")
-            if isinstance(_it, (int, float)):
+            if isinstance(_it, (int, float)) and _it == _it:
                 bits.append(f"{int(_it):,} delivered iterations")
             p95 = fp.get("p95", float("nan"))
             bits.append(f"front p95 {p95:.0f} ms" if p95 == p95 else "front p95 n/a")
