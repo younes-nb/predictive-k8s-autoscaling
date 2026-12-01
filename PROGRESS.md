@@ -6,6 +6,11 @@
 
 # PROGRESS
 
+## 2026-12-01 — Reporting + PBScaler RF pipeline verified offline (F7 still running)
+- `build_run_report.py`: NaN-safe iteration count (commit c9f463d); report now runs on incomplete datasets. Sections: §0 aggregated+deltas+verdicts, §1 load, §2 SLO, §3 reliability, §4 resources, §5 autoscaler, §6 efficiency/stability, §7 data quality, §A per-run.
+- PBScaler RF path confirmed: F7 `dataset_*/train_data.csv` (schema timestamp,front_p90,front_avg,front_source,slo_reward,total_qps,<svc>&qps,<svc>&count) is the predictor input; `simulation/RandomForestClassify.py` does chronological split+embargo+strict labels/features+svc-order bake+envelope+model card. Smoke on fixture: 2880 rows, 2625 no-data rejected, 255 usable, correctly failed min-test-violations (fixture had 0 violations) → pipeline works; real F7 trains.
+- F7 HPA 4h still running (`f7_hpa_20261201T223115Z`).
+
 ## 2026-12-01 — F7 orchestrator/experiment.py compatibility fixed; F7 running
 - The new `experiment.py`-based harness exposed a chain of orchestrator incompatibilities, fixed & committed (through `50eb79e`):
   - `experiment.py --config --out` invocation; K6_OUT_DIR default; `set +u` in launch subshell; hardcoded `--out` path.
