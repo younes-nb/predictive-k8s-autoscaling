@@ -6,6 +6,14 @@
 
 # PROGRESS
 
+## 2026-12-01 — F7 orchestrator/experiment.py compatibility fixed; F7 running
+- The new `experiment.py`-based harness exposed a chain of orchestrator incompatibilities, fixed & committed (through `50eb79e`):
+  - `experiment.py --config --out` invocation; K6_OUT_DIR default; `set +u` in launch subshell; hardcoded `--out` path.
+  - k6 start check now polls the **k6 process** (not console log size) for up to **1200 s** (`K6_START_POLL`), because `experiment.py` does ~600 s sequential auth prep (500 session + 100 new logins @1/s) + 60 s warmup before the measurement k6 starts.
+  - launch subshell now `export PATH="$HOME/.local/bin:$PATH"` (env check needs kubectl) and uses `python3 -u` (unbuffered, so errors aren't lost).
+- **F7 HPA 4 h launched cleanly** (run `f7_hpa_20261201T223115Z`, PID 3911414): k6 started, traffic detected +512 s, 310 VUs, ~8 it/s, status in progress. Frozen slice `train_slice_0900_1300.csv`, ref 41.75, max-requests 1800, HPA min1/max8.
+- F5 remains NOT CERTIFIED (unchanged). Next (after F7 validates ~100% coverage, k6 exit 0): PBScaler RF dataset/model, Aurora-R models, 120-min held-out freeze, smoke tests, F8 runs, archives, reporting.
+
 ## 2026-12-01 — Combined Jul+Aug canonical; all F7 pre-checks pass
 1. Combined canonical (trace_design build --raw Jul95+Aug95): 89281 min (Jul 1-Aug 31), observed 81396, missing 7884 (Hurricane Erin), sha 74a79c3f, sources [14995aed Aug, 199109ed Jul]. Persistent: audit_results/f5_adaptive/canonical_combined.csv.
 3. Selection (combined, stride=1, ceiling 30): TRAIN 07-13 09:00-13:00 (peak 30, mean 10.3, 157-min valley, 32 min>=D0), EVAL 14:05-15:05 (reserved), ref 41.75.
