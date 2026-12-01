@@ -115,6 +115,11 @@ def main():
             start,mins=s['start_min'],s['test_min']
         else: start,mins=w['start_min'],w['test_min']
         plan=plan_trace(w['csv'],start,mins,w['reference_ips'])
+        ceiling=w.get('ceiling_ips')
+        if ceiling is not None:
+            peak_rate=max(b['rate_per_min'] for b in plan['buckets'])/60
+            if peak_rate>ceiling+1e-6: raise ValueError(f'measurement plan peak {peak_rate:.2f} ips exceeds ceiling {ceiling} (fail-closed)')
+            if w.get('require_train_degraded') and peak_rate<w.get('degraded_hint_ips',0): raise ValueError('measurement plan does not reach degraded rate (fail-closed)')
     else: raise ValueError('invalid workload mode')
     # Write only non-secret configuration and sanitized seeds. Avoid retaining seed JWTs.
     os.chmod(out,0o700); safe_seed=out/'business_seeds.json'; safe_seed.write_text(json.dumps([{k:x.get(k) for k in ('username','accountId','contactsId')} for x in selected[:session_count]])); (out/'config.json').write_text(json.dumps(cfg,indent=2)+'\n'); (out/'manifest.json').write_text(json.dumps({'seed_sha256':digest(seed),'plan':plan,'vus':vus,'session_count':session_count,'new_login_accounts':extra_count,'business_mix':cfg['business_mix']},indent=2)+'\n')
