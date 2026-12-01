@@ -753,11 +753,12 @@ else
 fi
 
 sleep 10
-for _i in $(seq 1 30); do
+_K6_START_POLL=${K6_START_POLL:-120}
+for _i in $(seq 1 "$_K6_START_POLL"); do
   pgrep -f 'k6 run' >/dev/null 2>&1 && break
   sleep 10
 done
-pgrep -f 'k6 run' >/dev/null 2>&1 || die "k6 did not start after 300 s"
+pgrep -f 'k6 run' >/dev/null 2>&1 || die "k6 did not start after $((_K6_START_POLL*10)) s"
 log "k6 process confirmed running"
 
 # ---------- phase 4: traffic detection ----------
