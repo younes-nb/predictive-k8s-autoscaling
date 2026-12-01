@@ -6,6 +6,16 @@
 
 # PROGRESS
 
+## 2026-12-01 — Automatic trace selection + F6 development pilot PASS
+- Ceiling amendment: allow ceiling>D0 with safety evidence (default stays D0); test updated; 79 tests pass (6d6a324).
+- Full 2-month canonical CSV scanned (stride=1, near 1.0, valley 0.8, ceiling 30):
+  TRAIN 1995-07-13 09:00-13:00 (peak 30, mean 10.3, 157-min valley, 32 min >=D0, 0 above ceiling);
+  EVAL (reserved) 14:05-15:05. ref_ips 41.75. Artifacts dev_freeze_v2/ (manifest, configs, rates CSV).
+- F6 development pilot (trace 30-min segment): p90 91 ms, goodput 0.9966, 0 drops, complete=True,
+  env before/after MATCH, base restored (0 drift), rate variation 2.8-8.15 ips. PASS.
+- F7 SUSPENDED pending dataset-quality validation. Original F5 NOT CERTIFIED. F5b/F8 reserved.
+- Note: pilot used vus 200 (base template); align final configs to 310 (F4/F5a) before F7.
+
 ## 2026-12-01 — Automatic trace selection: patch applied (79 tests); no eligible pair
 - Patch load_testing_automatic_trace_selection.patch applied (development_freeze.py + test_development_selection.py);
   79 tests (1 skip), compile OK.
