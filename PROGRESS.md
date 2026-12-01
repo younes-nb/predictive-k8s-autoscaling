@@ -6,6 +6,14 @@
 
 # PROGRESS
 
+## 2026-12-01 — Controlled PoC exhausted (10/10): no recovery; final negative result
+- station:4@300m 15003 ms (worse). All interventions: route:4 431 best, route:6 2037, route:8
+  9174, station:4 15003, travel:8 730/121 failed, auth:300m no degradation. No <200ms recovery.
+- Rollback: route/station/auth upstream 500m/1 replica (no drift, 0 not-ready, gateway 200).
+- Limiting condition NOT causally established (node/DB headroom). Original F5 NOT CERTIFIED.
+- Final: accept negative result; robustness scenario (unnecessary-scaling detection) is the artifact.
+- Evidence: f5_adaptive/{poc_base205,route4_300_205,route6_300_205,route8_warm_205,station4_300_205,mixA_travel8_205}.
+
 ## 2026-12-01 — Controlled PoC exhausted (9/10): route scaling non-monotonic, no recovery
 - route@300m: base 3405 ms, route:4 431 ms (best), route:6 2037 ms, route:8 9174 ms → non-monotonic
   (per-pod overhead beyond 4). travel:8 730 ms/121 failed; auth:300m 310 ms (no degradation).
