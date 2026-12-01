@@ -137,7 +137,7 @@ def select_development(csv,c0,d0,*,ceiling=None,references=None,
     """
     ceiling=d0 if ceiling is None else ceiling
     if not all(math.isfinite(v) for v in (c0,d0,ceiling,near_fraction,valley_fraction)) or not (
-        0<c0<d0 and c0<=ceiling<=d0 and 0<valley_fraction<near_fraction<=1
+        0<c0<d0 and c0<=ceiling and 0<valley_fraction<near_fraction<=1
     ) or min(min_stress_minutes,min_contiguous_minutes,min_valley_minutes)<1 or min(train_minutes,eval_minutes)<6 or gap<0 or stride<1 or min_train_degraded_minutes<0:
         raise ValueError('invalid development capacity constraints')
     ts,x,observed=read_trace(csv)

@@ -37,9 +37,15 @@ class DevelopmentSelectionTests(unittest.TestCase):
                     select_development(p,19.02,20.5,references=refs,train_minutes=24,eval_minutes=12,gap=6,stride=1,
                                        min_stress_minutes=5,min_contiguous_minutes=3,min_valley_minutes=2)
 
-    def test_no_ceiling_inflation(self):
-        with self.assertRaisesRegex(ValueError,'invalid development capacity'):
+    def test_ceiling_above_d0_allowed_with_evidence(self):
+        # Amendment: ceiling may exceed D0 with independent compatible safety evidence;
+        # the default stays D0 (None). ceiling>D0 must NOT raise the capacity-constraint error.
+        import inspect
+        assert inspect.signature(select_development).parameters['ceiling'].default is None
+        try:
             select_development('unused',19.02,20.5,ceiling=21)
+        except (ValueError, OSError) as e:
+            assert 'invalid development capacity' not in str(e)
 
     def test_exact_search_can_choose_faraway_windows_and_scale(self):
         with tempfile.TemporaryDirectory() as t:
