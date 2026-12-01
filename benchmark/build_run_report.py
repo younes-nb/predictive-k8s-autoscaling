@@ -1177,6 +1177,7 @@ def main():
     ap.add_argument("--baseline", type=int, default=1)
     ap.add_argument("--target", default="10-20")
     ap.add_argument("--json", help="also write machine-readable JSON metrics here")
+    ap.add_argument("--csv", help="also write machine-readable CSV metrics table here")
     args = ap.parse_args()
 
     paths = list(args.runs)
@@ -1228,6 +1229,27 @@ def main():
         with open(args.json, "w") as jf:
             json.dump(data, jf, indent=2, default=str)
         print(args.json)
+    if args.csv:
+        import csv as _csv
+        rows = [run_to_dict(r) for r in runs]
+        cols = ['name', 'status', 'offered_per_min', 'done', 'dropped',
+                'delivery_pct', 'slo_rate', 'outage_rate', 'front_p95_ms',
+                'scale_events', 'reversals', 'peak_replicas', 'iterations',
+                'coverage_pct', 'labels_violation', 'labels_no_violation']
+        os.makedirs(os.path.dirname(args.csv) or ".", exist_ok=True)
+        with open(args.csv, "w", newline="") as cf:
+            w = _csv.writer(cf); w.writerow(cols)
+            for r in rows:
+                slo = r.get('slo', {}) or {}
+                fp = r.get('front_p90', {}) or {}
+                ds = r.get('dataset', {}) or {}
+                w.writerow([r.get('name'), r.get('status'), r.get('offered_per_min'),
+                            r.get('done'), r.get('dropped'), r.get('delivery_pct'),
+                            slo.get('rate'), slo.get('outage_rate'), fp.get('p95'),
+                            r.get('scale_events'), r.get('reversals'), r.get('peak_replicas'),
+                            r.get('iterations'), ds.get('coverage_pct'),
+                            ds.get('labels_violation'), ds.get('labels_no_violation')])
+        print(args.csv)
     print(out)
     return 0
 
