@@ -6,6 +6,14 @@
 
 # PROGRESS
 
+## 2026-12-01 — Plots + configs verified against F4/F5a contract
+- SVG plot: dev_freeze_v2/workload_rates.svg (train peak 30 mean 10.3/240m; eval peak 24.95 mean 17.25/60m; C0/D0 lines).
+- Final configs aligned: train_config.json / comparison_config.json → vus 310, sessions 500, new_login 100,
+  business_mix 55/25/20, profile business, SLO 2000ms deadline, preflight True, auth (1.0/2700/0.2/[60,180]),
+  workload trace ref 41.75, seed 600 accounts, env_check command. MATCHES F5a contract: True. env sha 0d7a19f6.
+- F6 pilot PASS (p90 91ms, goodput 0.9966, complete, env match, rate variation 2.8-8.15).
+- Next: dataset-quality validation (dataset builder on pilot), then F7 dev dataset (4h HPA). F7 SUSPENDED.
+
 ## 2026-12-01 — Automatic trace selection + F6 development pilot PASS
 - Ceiling amendment: allow ceiling>D0 with safety evidence (default stays D0); test updated; 79 tests pass (6d6a324).
 - Full 2-month canonical CSV scanned (stride=1, near 1.0, valley 0.8, ceiling 30):
