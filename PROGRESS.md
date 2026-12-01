@@ -6,6 +6,26 @@
 
 # PROGRESS
 
+## 2026-11-30 — Bounded recoverable-region investigation: no recovery; capacity search stopped
+- Lowest reproducibly degraded (310 VUs) = 20.5 ips (base p90 311/348 ms, 2/2; goodput .99).
+- Recovery @20.5: auth:4 273/290 ms (2/2 deg); auth:8 264/287 ms (2/2 deg) → NO recovery.
+  (auth:4 previously recovered 18.12 under the 200-VU contract; not under 310 VUs.)
+- Tested interventions (travel:4/2, auth:4/8, seat:4, combined) did NOT recover D0; limiting
+  dependency NOT causally established. Capacity search STOPPED (bounded, no full restart).
+- Proposed representative business-workload amendment (peaks within recoverable envelope,
+  identical across HPA/PBScaler/proposed; nonrecoverable regime kept as robustness scenario).
+- Base restored (auth:1, no drift), 0 not-ready, gateway 200, no procs.
+- Evidence: f5_adaptive/{probe205_out,probe205_m2,auth4_205_m1,m2,auth8_205_m1,m2}.
+
+## 2026-11-30 — Bounded recoverable-region investigation (no full restart)
+- Existing base-vector obs (310 VUs): 17.02 p90 112 healthy; 19.02 p90 177/195 healthy (C0);
+  19.93 MIXED (499 deg / 199 healthy); 22.67 p90 361/550 degraded.
+- Lowest reproducibly degraded = **20.5 ips** (m1 311 ms, m2 348 ms; 2/2 degraded, goodput .99).
+- Recovery test auth:4 @20.5 (previously recovered 18.12 under 200-VU contract): m1 273 ms,
+  m2 290 ms → 2/2 DEGRADED (improved but not recovered).
+- auth:8 @20.5 (strongest) running (background) — final bounded check.
+- If auth:8 fails → stop capacity search, propose representative business-workload amendment.
+
 ## 2026-11-30 — F4 revalidation @310 VUs PASS
 - experiment.py 2880s @2 ips, 310 VUs, 500 sessions: 5759 iters, 0 failed.
   lifecycle_verified=True, issues=[]; delivery+schedule verified; env before/after MATCH (35b9027a).
