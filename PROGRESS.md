@@ -6,6 +6,17 @@
 
 # PROGRESS
 
+## 2026-12-01 — F5a/F5b split: capacity profile + development-freeze mode
+- F5a capacity profile: /users/younes02/audit_results/f5_adaptive/F5a_capacity_profile.json
+  (C0=19.02, D0=20.5, certified CH=None, tested replica configs + responses, headroom, env fp).
+- development_freeze.py: separate dev-workload selection/freezing (F5a-based, safe ceiling=D0,
+  NO certified CH). Output: dev_freeze/development_calibration.json (development_only=True,
+  certified_recoverable=False, CH=None) + development_manifest.json.
+- Dev window: train 1995-07-05T16:30-20:30, eval 1995-07-13T12:50-13:50; ref_ips 20.5.
+  NASA trace low-baseline (p90 0.225) → dev workload low-load (peak 9.86 ips, healthy).
+- F5b (positive recovery) reserved; F8 reserved. Original F5 NOT CERTIFIED. 73 tests pass.
+- Next: short F6 development pilot (delivery/telemetry/dataset-quality), then F7 dev dataset.
+
 ## 2026-12-01 — Controlled PoC exhausted (10/10): no recovery; final negative result
 - station:4@300m 15003 ms (worse). All interventions: route:4 431 best, route:6 2037, route:8
   9174, station:4 15003, travel:8 730/121 failed, auth:300m no degradation. No <200ms recovery.
