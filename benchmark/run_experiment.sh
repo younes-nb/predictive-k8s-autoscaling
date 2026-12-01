@@ -704,7 +704,7 @@ launch_k6_local() {
     ulimit -n 65536 2>/dev/null || ulimit -n 8192
     exec env RUNID="$RUNID" \
       MAX_REQUESTS="$MAX_REQUESTS" USER_POOL="$USER_POOL" TRACE_COMPRESS=1 OPEN_LOOP=1 \
-      K6_OUT_DIR="$K6_CONSOLE_DIR" \
+      K6_OUT_DIR="${K6_CONSOLE_DIR:-/tmp/opencode/k6}" \
       PRE_ALLOCATED_VUS="$PRE_ALLOC" MAX_VUS="$MAX_VUS" \
       PREFLIGHT=0 ALLOW_SEED_REUSE="${ALLOW_SEED_REUSE:-0}" \
       LOGIN_RETRIES=2 LOGIN_COOLDOWN_MS=30000 \
