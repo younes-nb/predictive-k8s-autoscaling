@@ -6,6 +6,26 @@
 
 # PROGRESS
 
+## 2026-12-01 — Business-mix screening: no recovery; propose controlled scalable-bottleneck
+- Mix A (70/15/15) base@20.5 893 ms (worse). Mix B (40/35/25): 20.5 86 ms healthy, 32 323 ms
+  degraded, auth:8@32 360 ms (no recovery). 4/6 screening; stopped early. No full restart.
+- Original F5 (55/25/20) NOT CERTIFIED; nonrecoverable measurements kept as robustness scenario.
+- Proposed controlled scalable-bottleneck scenario (fixed per-Pod CPU for a stateless service,
+  shared dependency with headroom, identical resources 1–8 for all autoscalers, only horizontal
+  scaling). Needs authorization; no infra change under this goal.
+- Base restored (auth:1, no drift), 0 not-ready, gateway 200, no procs.
+- Evidence: f5_adaptive/{mixA_base205,mixB_base205,mixB_base32,mixB_auth8_32}.
+
+## 2026-12-01 — Business-mix amendment: bounded screening (≤6 probes)
+- Patch load_testing_business_mix.patch applied (73 tests, 1 skip); committed 381cfab.
+  business_mix {travel,orders,user_profile} positive ints sum 100, bound to F4/F5/frozen.
+- Scenario manifest: f5_adaptive/scenario_manifest.json (mixes A 70/15/15, B 40/35/25).
+- Mix A (search-heavy 70/15/15) base@20.5: p90 893 ms goodput 0.927 → WORSE (travel-heavy
+  stresses bottleneck). Branch stopped early.
+- Mix B (account-heavy 40/35/25): base@20.5 p90 86 ms goodput 0.997 HEALTHY; base@32 p90 323 ms
+  goodput 0.971 DEGRADED. auth:8@32 recovery running (background).
+- Screening used 3/6. If auth:8 recovers 32 → Mix B promising → confirmation (≤8).
+
 ## 2026-11-30 — Bounded recoverable-region investigation: no recovery; capacity search stopped
 - Lowest reproducibly degraded (310 VUs) = 20.5 ips (base p90 311/348 ms, 2/2; goodput .99).
 - Recovery @20.5: auth:4 273/290 ms (2/2 deg); auth:8 264/287 ms (2/2 deg) → NO recovery.
