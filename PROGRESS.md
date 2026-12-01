@@ -6,6 +6,31 @@
 
 # PROGRESS
 
+## 2026-12-01 — Controlled PoC exhausted (9/10): route scaling non-monotonic, no recovery
+- route@300m: base 3405 ms, route:4 431 ms (best), route:6 2037 ms, route:8 9174 ms → non-monotonic
+  (per-pod overhead beyond 4). travel:8 730 ms/121 failed; auth:300m 310 ms (no degradation).
+- Per-component: route pod 100% CFS throttled at 300m; node 2.5/32 cores, MySQL 252/1000 → headroom.
+- Rollback: route/auth upstream 500m/1 replica (no drift, 0 not-ready, gateway 200, no procs).
+- Limiting condition NOT causally established. Original F5 NOT CERTIFIED; robustness scenario kept.
+- Evidence: f5_adaptive/{poc_base205,route4_300_205,route4_400_205,route6_300_205,route8_warm_205,mixA_travel8_205}.
+
+## 2026-12-01 — Controlled PoC: route scaling inconsistent; route:6 test (9/10)
+- route:4@300m 431 ms (best, partial); route:4@400m 15003 ms (worse); route:8@300m/500m worse.
+  Route-service scaling is INCONSISTENT — no reliable <200ms recovery. route:6@300m running (9/10).
+- If route:6 <200ms → validated; else stop (≤1 probe left) and report limiting condition.
+
+## 2026-12-01 — Controlled PoC: route:4 partial recovery; route:4@400m test
+- route:4@20.5 (300m x4): p90 431 ms goodput 0.94 (vs base 3405 ms) → 8x better but not <200ms;
+  each pod still CPU-limited. route:8 was worse (too many pods). Testing route:4@400m (probe 8/10).
+- If route:4@400m <200ms → controlled scenario validated (fixed 400m, route:4, 1-8 bounds).
+
+## 2026-12-01 — Per-component saturation investigation (read-only) + route:4 test
+- poc_base205 (route@300m base@20.5=3405ms): route pod nkf9v CPU 0.299/0.3 cores, CFS throttled
+  100% → route-service's OWN CPU is the limit. Node 2.5/32 cores, MySQL 252/1000 → headroom.
+- route:8 (8 pods) worse (9174/13739ms) — possibly too many pods (per-pod overhead). Testing
+  route:4 (moderate) @20.5 (300m) — probe 7/10 running (background).
+- If route:4 recovers ≤200ms → controlled scenario validated (moderate horizontal scaling).
+
 ## 2026-12-01 — Controlled PoC final: no recovery; rollback to upstream
 - route:8 warm@20.5 (500m x8): p90 13739 ms goodput 0.62 drops 1.9% → WORSE (route scaling fails
   at 300m and 500m). auth:300m@20.5 310 ms (no degradation). travel:8@20.5 730 ms/121 failed.
