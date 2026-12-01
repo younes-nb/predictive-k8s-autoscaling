@@ -6,6 +6,13 @@
 
 # PROGRESS
 
+## 2026-12-01 — Controlled PoC cont.: auth:300m no degradation; route:8 warm retest
+- ts-auth-service @300m base@20.5: p90 310 ms (no significant degradation; auth not the
+  bottleneck — travel path dominates). Auth-service rejected as controlled bottleneck.
+- MySQL max_connections=1000, current 252 → DB connections NOT the limit (route:8 9174 ms
+  not DB saturation). route:8 warm retest @20.5 (300m) running (background) to rule out cold-start.
+- Probes used 5/10. Rollback of route-service to upstream 500m pending PoC conclusion.
+
 ## 2026-12-01 — Controlled scalable-bottleneck PoC: ineffective; rollback done
 - ts-route-service @300m: base@20.5 3405 ms (CPU-limited), route:8@20.5 9174 ms goodput 0.729
   drops 1.95% → WORSE (shared MySQL/Nacos saturates with more pods). ts-travel:8@20.5 730 ms/121
