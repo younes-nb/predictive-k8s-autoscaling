@@ -6,6 +6,16 @@
 
 # PROGRESS
 
+## 2026-12-01 — Dataset-quality validation PASS; all automatic-selection requirements met
+- Dataset builder (benchmark/rebuild_train_data.py, --mimir-url .../prometheus) on f6_pilot window:
+  360 rows, front_p90_samples 360, no_data_rows 0, coverage 100%, labels_violation 0.
+  Files: f6_pilot_dataset/{meta.json,metrics.csv,train_data.csv}.
+- All requirements pass: F7 suspended; patch applied (79 tests); full 2-month scan (train 07-13
+  09:00-13:00 peak 30, 32 min>=D0, 157-min valley; eval 14:05-15:05; ref 41.75); SVG plot;
+  configs verified (310 VUs, 55/25/20, F5a contract MATCH); F6 pilot PASS (p90 91ms, goodput .9966);
+  dataset-quality PASS (100% coverage).
+- F7 (4h HPA dev dataset) may proceed with the new config. Original F5 NOT CERTIFIED; F5b/F8 reserved.
+
 ## 2026-12-01 — Plots + configs verified against F4/F5a contract
 - SVG plot: dev_freeze_v2/workload_rates.svg (train peak 30 mean 10.3/240m; eval peak 24.95 mean 17.25/60m; C0/D0 lines).
 - Final configs aligned: train_config.json / comparison_config.json → vus 310, sessions 500, new_login 100,
