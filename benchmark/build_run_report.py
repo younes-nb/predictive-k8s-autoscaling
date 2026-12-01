@@ -1128,6 +1128,41 @@ def discover(runs_dir):
     return out
 
 
+def run_to_dict(r):
+    """JSON-serializable per-run metrics (machine-readable report table)."""
+    out = {'name': r.name, 'path': r.path,
+           'params': r.params, 'status': r.status.get('status'),
+           'reasons': r.status.get('reasons'), 'exit_codes': r.exit_codes}
+    try:
+        sch, done, drop, dl = r.delivered()
+        out['offered_per_min'] = sch; out['done'] = done
+        out['dropped'] = drop; out['delivery_pct'] = dl
+    except Exception as e:
+        out['delivery_error'] = str(e)
+    try:
+        s = r.slo(); out['slo'] = s
+        out['slo_verdict'] = r.slo_verdict((10, 20))
+    except Exception as e:
+        out['slo_error'] = str(e)
+    try:
+        out['front_p90'] = r.front_p90()
+    except Exception as e:
+        out['front_p90_error'] = str(e)
+    try:
+        ev, rev, peak = r.hpa_events()
+        out['scale_events'] = len(ev); out['reversals'] = rev; out['peak_replicas'] = peak
+    except Exception as e:
+        out['hpa_error'] = str(e)
+    try:
+        out['iterations'] = r.k6('iterations')
+    except Exception:
+        pass
+    if r.meta:
+        out['dataset'] = {k: r.meta.get(k) for k in
+                          ('rows', 'coverage_pct', 'labels_violation', 'labels_no_violation')}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Build the one-file post-run report (aggregated results first).",
@@ -1141,6 +1176,7 @@ def main():
     ap.add_argument("--no-loki", action="store_true")
     ap.add_argument("--baseline", type=int, default=1)
     ap.add_argument("--target", default="10-20")
+    ap.add_argument("--json", help="also write machine-readable JSON metrics here")
     args = ap.parse_args()
 
     paths = list(args.runs)
@@ -1184,6 +1220,14 @@ def main():
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w") as fh:
         fh.write(text)
+    if args.json:
+        data = {'schema_version': 1, 'generated_utc': ts,
+                'target': (lo, hi), 'baseline': baseline,
+                'runs': [run_to_dict(r) for r in runs]}
+        os.makedirs(os.path.dirname(args.json) or ".", exist_ok=True)
+        with open(args.json, "w") as jf:
+            json.dump(data, jf, indent=2, default=str)
+        print(args.json)
     print(out)
     return 0
 
