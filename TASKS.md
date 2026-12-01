@@ -32,3 +32,18 @@ Live: F4 revalidation @310 VUs (PID 3381574) — remaining prerequisite. F5 NOT 
 ## F7 HPA template audit (offline, done)
 - `pbscaler/deploy/templates/hpas.yaml` targets 42 services; 2 non-existent (`ts-food-map-service`,
   `ts-ticketinfo-service`) → remove/remap. Min 1 / max 8 for eligible services.
+
+## Active pipeline (2026-12-01, per ~/autoscaler_comparison_agent_prompt.md)
+- [x] Orchestrator↔experiment.py compatibility fixed (commits through `50eb79e`): --config/--out,
+      K6_OUT_DIR default, set +u, PATH export, python3 -u, 1200s k6-process start poll.
+- [x] Held-out patch applied; regression 83 tests OK (1 skip).
+- [x] `benchmark/archive_raw.sh` — restorable Mimir+Loki filesystem snapshot + SHA256 manifest (a944b24).
+- [ ] F7 HPA 4h RUNNING (`f7_hpa_20261201T223115Z`, frozen train_slice_0900_1300, ref 41.75, 310 VUs, HPA 1-8).
+- [ ] Validate F7 (coverage ~100%, k6 exit 0) → raw archive (archive_raw.sh) → verify.
+- [ ] PBScaler RF dataset/model from F7; Aurora-R models from raw telemetry.
+- [ ] select_heldout.py 120-min held-out freeze (gap 60, exclude all dev intervals).
+- [ ] Offline + live-telemetry + shadow + active smoke tests (HPA/PBScaler/Aurora-R).
+- [ ] F8: one 120-min comparison per method (identical conditions); raw archive after each.
+- [ ] Reporting pipeline (extend build_run_report.py): perf/SLO/resources/scaling/effectiveness/overhead.
+- [ ] Final combined report + artifact inventory + commits.
+- LIMITATION: /share read-only; raw snapshots live on mon1 /dev/sdb (ephemeral across reservation).
