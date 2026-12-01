@@ -703,6 +703,7 @@ launch_k6_local() {
   (
     ulimit -n 65536 2>/dev/null || ulimit -n 8192
     set +u
+    export PATH="$HOME/.local/bin:$PATH"
     exec env RUNID="$RUNID" \
       MAX_REQUESTS="$MAX_REQUESTS" USER_POOL="$USER_POOL" TRACE_COMPRESS=1 OPEN_LOOP=1 \
       K6_OUT_DIR="${K6_CONSOLE_DIR:-/tmp/opencode/k6}" \
@@ -715,7 +716,7 @@ launch_k6_local() {
       TARGET_URL="$TARGET_URL" \
       MCR_CSV="$MCR_SLICE_LOADGEN" \
       SEED_FILE="$SEED_FILE_LOADGEN" \
-      python3 "$REPO_ROOT/load_testing/experiment.py" --config /users/younes02/audit_results/f5_adaptive/dev_freeze_v2/train_config.json --out /tmp/opencode/k6/k6
+      python3 -u "$REPO_ROOT/load_testing/experiment.py" --config /users/younes02/audit_results/f5_adaptive/dev_freeze_v2/train_config.json --out /tmp/opencode/k6/k6
   ) > "$CONSOLE_SRC" 2>&1 < /dev/null &
   K6_PID=$!
   echo "$K6_PID" > "$RUN_DIR/k6.pid"
