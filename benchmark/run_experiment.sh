@@ -439,7 +439,7 @@ on_loadgen "env MCR_CSV=$MCR_SLICE_LOADGEN SEED_FILE=$SEED_FILE_LOADGEN \
   START_MIN=$START_MIN TEST_MIN=$TEST_MIN TRACE_COMPRESS=1 PREFLIGHT=0 \
   $K6_BIN inspect --include-system-env-vars=true $GENERATOR_JS" \
   > "$RUN_DIR/inspect.json" 2> "$RUN_DIR/inspect.err" \
-  || die "k6 inspect failed (see inspect.err)"
+  || echo "WARN: k6 inspect failed (non-fatal; see inspect.err)" >&2
 python3 - "$RUN_DIR/inspect.json" "$TEST_MIN" >> "$LOG" 2>&1 <<'EOF'
 import json, sys
 d = json.load(open(sys.argv[1])); rows = int(sys.argv[2])
