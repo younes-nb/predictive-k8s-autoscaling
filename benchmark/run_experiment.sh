@@ -702,6 +702,7 @@ log "phase 2: window anchors set (launch=$LAUNCH_EPOCH end=$END_EPOCH); no live 
 launch_k6_local() {
   (
     ulimit -n 65536 2>/dev/null || ulimit -n 8192
+    set +u
     exec env RUNID="$RUNID" \
       MAX_REQUESTS="$MAX_REQUESTS" USER_POOL="$USER_POOL" TRACE_COMPRESS=1 OPEN_LOOP=1 \
       K6_OUT_DIR="${K6_CONSOLE_DIR:-/tmp/opencode/k6}" \
