@@ -6,6 +6,11 @@
 
 # PROGRESS
 
+## 2026-12-01 — Held-out selector dry-run PASS (offline); all offline tooling verified
+- `select_heldout.py` dry-run (provisional ledger, real freeze after F7): valid 120-min window start_min 17880 (1995-07-13 14:00-16:00Z), includes never-executed 14:05-15:05 window. Diagnostics: peak 24.95 ips, mean 17.15, 38 near-boundary (longest 12), **27 D0-minutes**, 9-min healthy valley, 0 above ceiling → all constraints satisfied. Frozen manifest has constraints/selection/ref 41.7496/ceiling 30.
+- Offline tooling now all verified: regression 83 OK; archive_raw.sh written; build_run_report NaN-safe + runs; PBScaler RF trainer runs in venv; Aurora-R mapped (live-model design gap in BLOCKERS); held-out selector works.
+- F7 HPA 4h still running (`f7_hpa_20261201T223115Z`).
+
 ## 2026-12-01 — Reporting + PBScaler RF pipeline verified offline (F7 still running)
 - `build_run_report.py`: NaN-safe iteration count (commit c9f463d); report now runs on incomplete datasets. Sections: §0 aggregated+deltas+verdicts, §1 load, §2 SLO, §3 reliability, §4 resources, §5 autoscaler, §6 efficiency/stability, §7 data quality, §A per-run.
 - PBScaler RF path confirmed: F7 `dataset_*/train_data.csv` (schema timestamp,front_p90,front_avg,front_source,slo_reward,total_qps,<svc>&qps,<svc>&count) is the predictor input; `simulation/RandomForestClassify.py` does chronological split+embargo+strict labels/features+svc-order bake+envelope+model card. Smoke on fixture: 2880 rows, 2625 no-data rejected, 255 usable, correctly failed min-test-violations (fixture had 0 violations) → pipeline works; real F7 trains.
