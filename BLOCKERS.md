@@ -1,10 +1,10 @@
 # BLOCKERS
 
 ## Active (genuine prerequisites)
-- **F7 blocked: missing `pbscaler/.venv/bin/python`** (orchestrator requires it). `python3.10` unavailable (only 3.12.3); pinned pbscaler venv (3.10.12) absent.
-- **Aurora-R blocked: `/aurora-r` directory missing/empty** (no source to update/train).
-- Applied: load_testing_heldout_120min.patch (select_heldout.py + manifest checks; 83 tests); run_experiment.sh frozen-slice branch. Frozen slice ready: audit_results/f5_adaptive/train_slice_0900_1300.csv (09:00-13:00, peak 43/min).
+- **Aurora-R live-model design gap (decision needed):** `controller.py` refuses `mode=live, policy_source=model` unless `eligible_for_live()` (intervention_validated + usable_interventions>=min + heldout_deployment_validation + probability_calibrated). That requires **eligible controlled interventions** (`eligible()`: settled+isolated+matched_control+confidence_tag in matched/randomized+post_eligible>=20). No such journals exist (F5 NOT CERTIFIED; f4/f5 probes left only broker/auth/discovery logs, no ActionJournal). → Trained Aurora-R model is **SHADOW ONLY**. Native fallback: `policy_source=rule` (`choose_rule`, "bootstrap for the response model") CAN run live. F8 Aurora-R arm will use rule policy unless user supplies/approves controlled interventions; the learned model stays shadow. Not a hard stop (HPA/PBScaler proceed; Aurora-R shadow+rule is within existing design) but the thesis "deep learning" claim is weakened — recorded for decision.
+- Resolved: `pbscaler/.venv` built (py3.12, sklearn 1.9.1); `aurora_r/` source present; heldout patch applied (83 tests); run_experiment.sh frozen-slice + experiment.py fixes (through `50eb79e`); `archive_raw.sh` + reporting NaN fix committed.
 - Cluster frozen (base restored, 0 not-ready, gateway 200, no procs/HPA). Original F5 NOT CERTIFIED; F5b/F8 reserved.
+- F7 HPA 4h RUNNING (`f7_hpa_20261201T223115Z`).
 
 ## Resolved this session
 - Combined Jul+Aug canonical (89281 min, 81396 observed); in-window pilot PASS (p90 575ms genuine degradation); HPA 40 min1/max8; fail-closed plan checks; dataset-quality 100% coverage.
