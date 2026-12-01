@@ -188,12 +188,24 @@ fi
 # The slice is derived from the real NASA-HTTP archive, not from a checked-in
 # CSV, so the day/duration you ask for is exactly what runs. The selector is
 # deterministic and its output hash is recorded in params.json.
-echo "selecting trace: day=$TRACE_DAY duration=${TRACE_MIN}m source=$TRACE_SOURCE"
-TRACE_JSON=$(python3 "$TOOLS/nasa_trace_slice.py" \
-  --day "$TRACE_DAY" --duration "$TRACE_MIN" --source "$TRACE_SOURCE" \
-  --select "$TRACE_SELECT" \
-  --cache "$TRACE_CACHE" --out "$MCR_SLICE_LOCAL") || {
-  echo "FATAL: trace selection failed" >&2; exit 2; }
+if [ -n "${TRACE_JSON:-}" ] && [ -s "${TRACE_JSON}" ]; then
+  echo "using pre-created frozen slice: $TRACE_JSON"
+  cp "$TRACE_JSON" "$MCR_SLICE_LOCAL"
+  TRACE_JSON=$(python3 - "$MCR_SLICE_LOCAL" <<'PY'
+import json,sys,csv,statistics,datetime
+p=sys.argv[1]; rows=list(csv.DictReader(open(p)))
+x=[float(r['http_mcr']) for r in rows]; ts=[int(r['timestamp']) for r in rows]
+print(json.dumps({'window_std':statistics.pstdev(x),'window_start_utc':datetime.datetime.fromtimestamp(ts[0]/1000,datetime.UTC).isoformat(),'window_end_utc':datetime.datetime.fromtimestamp((ts[-1]+60000)/1000,datetime.UTC).isoformat(),'window_peak_per_min':round(max(x)*60,1),'select':'frozen','source':'frozen','window_mean_per_min':round(statistics.mean(x)*60,1),'window_min_per_min':round(min(x)*60,1)}))
+PY
+)
+else
+  echo "selecting trace: day=$TRACE_DAY duration=${TRACE_MIN}m source=$TRACE_SOURCE"
+  TRACE_JSON=$(python3 "$TOOLS/nasa_trace_slice.py" \
+    --day "$TRACE_DAY" --duration "$TRACE_MIN" --source "$TRACE_SOURCE" \
+    --select "$TRACE_SELECT" \
+    --cache "$TRACE_CACHE" --out "$MCR_SLICE_LOCAL") || {
+    echo "FATAL: trace selection failed" >&2; exit 2; }
+fi
 echo "$TRACE_JSON"
 TRACE_STD=$(echo "$TRACE_JSON"  | python3 -c "import json,sys;print(json.load(sys.stdin)['window_std'])" 2>/dev/null)
 TRACE_START=$(echo "$TRACE_JSON" | python3 -c "import json,sys;print(json.load(sys.stdin)['window_start_utc'])" 2>/dev/null)
