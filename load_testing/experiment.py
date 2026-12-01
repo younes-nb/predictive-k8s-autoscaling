@@ -111,6 +111,9 @@ def main():
         if 'slice_manifest' in w:
             m=json.load(open(w['slice_manifest'])); role=w['slice_role']; s=m[role]
             if digest(w['csv'])!=m['canonical_sha256']: raise ValueError('trace hash mismatch')
+            if 'reference_ips' in m and w['reference_ips']!=m['reference_ips']: raise ValueError('trace reference rate differs from frozen manifest')
+            if m.get('heldout_selection_only') and role=='comparison':
+                if w.get('ceiling_ips')!=m['static_measurement_ceiling_ips']: raise ValueError('comparison ceiling differs from frozen manifest')
             if m['training']['start_min']+m['training']['test_min']>m['comparison']['start_min']: raise ValueError('training overlaps comparison')
             start,mins=s['start_min'],s['test_min']
         else: start,mins=w['start_min'],w['test_min']
