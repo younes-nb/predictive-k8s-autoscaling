@@ -6,6 +6,15 @@
 
 # PROGRESS
 
+## 2026-12-01 — Combined Jul+Aug canonical; all F7 pre-checks pass
+1. Combined canonical (trace_design build --raw Jul95+Aug95): 89281 min (Jul 1-Aug 31), observed 81396, missing 7884 (Hurricane Erin), sha 74a79c3f, sources [14995aed Aug, 199109ed Jul]. Persistent: audit_results/f5_adaptive/canonical_combined.csv.
+3. Selection (combined, stride=1, ceiling 30): TRAIN 07-13 09:00-13:00 (peak 30, mean 10.3, 157-min valley, 32 min>=D0), EVAL 14:05-15:05 (reserved), ref 41.75.
+4. Reconcile: ceiling 30; 34.7 was the manual pilot (12:40-13:20) past 13:00 (diagnostic); in-window max 30.
+5. Fail-closed added (plan peak<=ceiling, reaches degraded); rejected the 34.7 plan; in-window max 30.
+6. In-window pilot (12:30-13:00, max 30, 21 min>=D0): p90 575 ms (genuine degradation), goodput 0.966, complete, env MATCH.
+7. 310 VUs/500/100. 8. Headroom OK. 9. HPA 40 min1/max8. All pre-checks PASS.
+- F7 (4h HPA dev dataset) ready. Original F5 NOT CERTIFIED; F5b/F8 reserved.
+
 ## 2026-12-01 — HPA fixed; launching F7 dev dataset
 - HPA template: 40 HPAs, all minReplicas=1 / maxReplicas=8 (was 10/3); removed non-existent ts-food-map-service, ts-ticketinfo-service. YAML valid.
 - All pre-F7 checks pass: NASA coverage (39693/39531/162), safety (node 2.5/32, MySQL 252/1000), stress pilot (p90 1354ms genuine degradation at 30-ips peak), rebuild no zero-fill, HPA 1-8, base restored.
