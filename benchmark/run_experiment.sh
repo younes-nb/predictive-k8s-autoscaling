@@ -715,7 +715,7 @@ launch_k6_local() {
       TARGET_URL="$TARGET_URL" \
       MCR_CSV="$MCR_SLICE_LOADGEN" \
       SEED_FILE="$SEED_FILE_LOADGEN" \
-      python3 "$REPO_ROOT/load_testing/experiment.py" --config /users/younes02/audit_results/f5_adaptive/dev_freeze_v2/train_config.json --out "$K6_OUT_DIR/k6"
+      python3 "$REPO_ROOT/load_testing/experiment.py" --config /users/younes02/audit_results/f5_adaptive/dev_freeze_v2/train_config.json --out /tmp/opencode/k6/k6
   ) > "$CONSOLE_SRC" 2>&1 < /dev/null &
   K6_PID=$!
   echo "$K6_PID" > "$RUN_DIR/k6.pid"
