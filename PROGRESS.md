@@ -6,6 +6,17 @@
 
 # PROGRESS
 
+## 2026-12-01 — Automatic trace selection: patch applied (79 tests); no eligible pair
+- Patch load_testing_automatic_trace_selection.patch applied (development_freeze.py + test_development_selection.py);
+  79 tests (1 skip), compile OK.
+- Full 2-month canonical CSV (39693 min, 1995-07-01→07-28, mean x 0.118, p90 0.225, max 1.0).
+  Selector (stride=1, near 1.0, valley 0.8, ceiling≤D0=20.5): NO eligible development pair.
+- Geometry: max sustained 10-min min-x 0.632 → reference 30.08 needed (peak 30 > D0); only 1 min x≥0.93.
+  D0 ceiling too low for sustained near-capacity load.
+- Proposed amendment (needs authorization): allow ceiling>D0 (30) with headroom evidence (node 2.5/32,
+  MySQL 252/1000, 500-VU generator <36). Code currently enforces ceiling≤D0.
+- F7 SUSPENDED. Original F5 NOT CERTIFIED. F5b/F8 reserved.
+
 ## 2026-12-01 — F5a/F5b split: capacity profile + development-freeze mode
 - F5a capacity profile: /users/younes02/audit_results/f5_adaptive/F5a_capacity_profile.json
   (C0=19.02, D0=20.5, certified CH=None, tested replica configs + responses, headroom, env fp).
