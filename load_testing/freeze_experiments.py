@@ -3,6 +3,7 @@
 import argparse,copy,json,math,pathlib
 from trace_design import digest,read_trace
 from calibrate import validate_criteria
+from contracts import business_mix
 from f4_acceptance import validate_auth_contract, verify_run
 from environment_guard import observe, identity_hash
 
@@ -11,6 +12,7 @@ def freeze(template,calibration,manifest,csv,alpha,min_stress_minutes=5,min_cont
     if digest(csv)!=manifest['canonical_sha256']:raise ValueError('canonical trace changed')
     if manifest['training']['start_min']+manifest['training']['test_min']>manifest['comparison']['start_min']:raise ValueError('windows overlap')
     if template.get('workload_profile','business')!=calibration['workload_profile'] or template['vus']!=calibration['fixed_vus']:raise ValueError('calibration profile / VU mismatch')
+    if business_mix(template)!=business_mix(calibration): raise ValueError('calibration business mix mismatch')
     lo=calibration['initial_capacity']['degraded']; hi=calibration['expanded_capacity']['capacity']['healthy']
     if not lo or hi<=lo:raise ValueError('no proven envelope')
     _,x,observed=read_trace(csv); slices={}
@@ -33,7 +35,7 @@ def freeze(template,calibration,manifest,csv,alpha,min_stress_minutes=5,min_cont
             else:run=0
         diagnostics[role]={'peak_ips':max(rates),'minutes_above_initial_below_expanded':stressed,'longest_stress_minutes':longest,'minutes_above_expanded':sum(r>hi for r in rates),'minutes_at_or_below_healthy_initial':sum(r<=initial_healthy for r in rates),'minutes_in_initial_uncertainty_bracket':sum(initial_healthy<r<lo for r in rates),'longest_healthy_valley_minutes':valley}
         if stressed<min_stress_minutes or longest<min_contiguous_minutes or max(rates)>hi or valley<manifest.get('capacity_constraints',{}).get('min_valley_minutes',0):raise ValueError(f'{role} lacks verified sustained stress at common scale: {diagnostics[role]}; select another pair or explicitly document a different protocol')
-        cfg=copy.deepcopy(template);cfg['workload']={'mode':'trace','csv':str(pathlib.Path(csv).resolve()),'start_min':manifest[role]['start_min'],'test_min':manifest[role]['test_min'],'reference_ips':reference};configs[role]=cfg
+        cfg=copy.deepcopy(template);cfg['business_mix']=business_mix(template);cfg['workload']={'mode':'trace','csv':str(pathlib.Path(csv).resolve()),'start_min':manifest[role]['start_min'],'test_min':manifest[role]['test_min'],'reference_ips':reference};configs[role]=cfg
     return configs,{'reference_ips':reference,'alpha':alpha,'trace_sha256':digest(csv),'diagnostics':diagnostics}
 
 def verify_official_inputs(template,cal,manifest,cal_path):
@@ -46,8 +48,10 @@ def verify_official_inputs(template,cal,manifest,cal_path):
     if manifest['training']['start_min']+manifest['training']['test_min']+manifest['selection']['gap_minutes']>manifest['comparison']['start_min']: raise ValueError('chronological gap violated')
     if template.get('preflight',True) is not True or template.get('development_only') or template.get('before_measurement_command') or template.get('after_measurement_command'): raise ValueError('freeze controller-neutral official configs')
     if template['vus']!=cal['fixed_vus'] or template.get('session_count')!=cal['session_count']: raise ValueError('VU/session mismatch')
+    mix=business_mix(template)
+    if cal.get('business_mix')!=mix or cal['experiment_contract'].get('business_mix')!=mix: raise ValueError('calibration business mix missing or mismatched')
     for k,v in cal['experiment_contract'].items():
-        if template.get(k)!=v: raise ValueError('experiment contract changed: '+k)
+        if (mix if k=='business_mix' else template.get(k))!=v: raise ValueError('experiment contract changed: '+k)
     if digest(template['seed_file'])!=cal['seed_sha256']: raise ValueError('seed file changed')
     if not cal.get('environment_sha256') or template.get('expected_environment_sha256')!=cal['environment_sha256']: raise ValueError('calibration environment missing or mismatched')
     observe(template,required=True)

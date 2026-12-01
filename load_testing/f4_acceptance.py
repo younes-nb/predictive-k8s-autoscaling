@@ -8,9 +8,11 @@ import json
 from pathlib import Path
 from auth_reconcile import reconcile, finite
 from trace_design import digest
+from contracts import business_mix
 
 
 def validate_auth_contract(cfg):
+    business_mix(cfg)
     n = cfg.get('session_count', cfg['vus'])
     extra = cfg.get('new_login_accounts', 0)
     auth = cfg['auth']
@@ -79,10 +81,14 @@ def verify_run(template, run, evidence):
     # implementation, fixtures, warmup, and generator must be the final ones.
     fields = ('host','vus','session_count','new_login_accounts','auth','workload_profile','workload_seed','travel_date','travel_fixtures','business_slo_ms','warmup','drain','preflight')
     different = [k for k in fields if actual.get(k) != template.get(k)]
+    if business_mix(actual)!=business_mix(template): different.append('business_mix')
     if different: raise ValueError('F4/final experiment contract mismatch: '+', '.join(different))
     seed_hash = digest(template['seed_file'])
-    if json.loads((run/'manifest.json').read_text())['seed_sha256'] != seed_hash:
+    manifest=json.loads((run/'manifest.json').read_text())
+    if manifest['seed_sha256'] != seed_hash:
         raise ValueError('F4 seed manifest mismatch')
+    if manifest.get('business_mix')!=business_mix(template):
+        raise ValueError('F4 business mix manifest missing or mismatched; revalidate under the new measurement implementation')
     if actual.get('development_only') or actual.get('preflight',True) is not True or actual.get('before_measurement_command') or actual.get('after_measurement_command'):
         raise ValueError('F4 must use strict fixed-replica experiment')
     summary = summarize(run)
@@ -95,7 +101,7 @@ def verify_run(template, run, evidence):
     interval = evidence.get('interval',{})
     if not finite(interval.get('start')) or not finite(summary['measurement_origin']) or abs(interval['start']-summary['measurement_origin']) > .25 or interval.get('measurement_seconds') != summary['planned_seconds']:
         result['issues'].append('runtime_evidence_interval_mismatch')
-    result.update(lifecycle_verified=not result['issues'],seed_sha256=seed_hash,contract={k:template.get(k) for k in fields},run=str(run.resolve()),ledger_sha256=digest(run/'auth_events.jsonl'))
+    result.update(lifecycle_verified=not result['issues'],seed_sha256=seed_hash,contract=dict({k:template.get(k) for k in fields},business_mix=business_mix(template)),run=str(run.resolve()),ledger_sha256=digest(run/'auth_events.jsonl'))
     return result
 
 

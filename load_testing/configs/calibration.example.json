@@ -27,6 +27,7 @@
       "seconds": 180
     },
     "workload_profile": "business",
+    "business_mix": {"travel": 55, "orders": 25, "user_profile": 20},
     "workload_seed": 42,
     "travel_date": "REPLACE-WITH-VALID-FUTURE-DATE",
     "business_slo_ms": 2000,

@@ -7,6 +7,7 @@ from analyze_run import summarize
 from trace_design import digest
 from calibration_policy import next_vu_budget
 from f4_acceptance import validate_auth_contract
+from contracts import business_mix
 from environment_guard import observe, require_same
 from adaptive_calibration import ProbeBook, initial_search, expanded_search, target_rate, replica_candidates, trace_target, next_candidate, candidate_feedback
 from calibration_checkpoint import Checkpoint, atomic_json, file_hash
@@ -114,7 +115,7 @@ def validate_criteria(limits):
 def main():
     p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--out',required=True);p.add_argument('--resume',action='store_true');a=p.parse_args(); cfg=json.load(open(a.config)); cfg_global.clear(); cfg_global.update(cfg); validate_criteria(cfg['criteria']); validate_auth_contract(cfg['experiment']); out=pathlib.Path(a.out).resolve();out.mkdir(parents=True,exist_ok=a.resume); lock=(out/'calibration.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB); ns=cfg.get('namespace','train-ticket');assert_no_hpa(ns)
     if not cfg.get('reset_command') or not cfg.get('state_check_command'): raise ValueError('explicit replica reset and application-state verification hooks required')
-    initial=snapshot(ns); base={n:d['replicas'] for n,d in initial['deployments'].items()}; candidates=cfg.get('expanded_candidates'); exp=copy.deepcopy(cfg['experiment']); limits=cfg['criteria']; counter=0; log=[]
+    initial=snapshot(ns); base={n:d['replicas'] for n,d in initial['deployments'].items()}; candidates=cfg.get('expanded_candidates'); exp=copy.deepcopy(cfg['experiment']); exp['business_mix']=business_mix(exp); limits=cfg['criteria']; counter=0; log=[]
     environment=observe(exp,required=True)
     exp['expected_environment_sha256']=environment['sha256']
     if a.resume:
@@ -295,7 +296,7 @@ def main():
                 design=max((p['summary'].get('business_p95_ms') or 0)/1000 for p in log[generation_start:]); suggested=math.ceil(lower*design*cfg.get('vu_safety',1.5))
                 # A heuristic based on degraded probes must not invalidate a directly verified target.
                 # Actual VU exhaustion still triggers a new generation in run().
-                result={'vu_design_p95_seconds':design,'suggested_vus_for_high_peak':suggested,'initial_capacity':c0,'expanded_capacity':best,'candidates':results,'recommended_peak_ips':peaks,'fixed_vus':exp['vus'],'session_count':exp['session_count'],'environment_sha256':environment['sha256'],'cluster_snapshot_sha256':digest(out/'cluster.json'),'workload_profile':exp.get('workload_profile','business'),'calibration_generation':generation,'criteria':limits,'business_slo_ms':exp.get('business_slo_ms',2000),'experiment_contract':{k:exp.get(k) for k in ('host','seed_file','auth','session_count','new_login_accounts','workload_profile','workload_seed','travel_date','travel_fixtures','business_slo_ms','warmup','drain','preflight','environment_check_command','environment_check_timeout_seconds','expected_environment_sha256')},'seed_sha256':seed_hash,'fixture_state_sha256':state_baseline,'adaptive_policy':{'target_ips':target,'trace_design_verified_geometrically':trace_design is not None,'trace_sha256':trace_sha,'max_probes':probe_budget,'candidate_attempts':attempts,'probe_count':counter,'replayed_probes':sum(bool(p.get('reused_checkpoint')) for p in log),'replica_min':1,'replica_max':8,'stopping_rule':'first_repeatedly_healthy_target'},'note':'expanded capacity is a feasible lower bound; dynamic pilot still mandatory'}
+                result={'vu_design_p95_seconds':design,'suggested_vus_for_high_peak':suggested,'initial_capacity':c0,'expanded_capacity':best,'candidates':results,'recommended_peak_ips':peaks,'fixed_vus':exp['vus'],'session_count':exp['session_count'],'environment_sha256':environment['sha256'],'cluster_snapshot_sha256':digest(out/'cluster.json'),'workload_profile':exp.get('workload_profile','business'),'business_mix':exp['business_mix'],'calibration_generation':generation,'criteria':limits,'business_slo_ms':exp.get('business_slo_ms',2000),'experiment_contract':{k:exp.get(k) for k in ('host','seed_file','auth','session_count','new_login_accounts','workload_profile','business_mix','workload_seed','travel_date','travel_fixtures','business_slo_ms','warmup','drain','preflight','environment_check_command','environment_check_timeout_seconds','expected_environment_sha256')},'seed_sha256':seed_hash,'fixture_state_sha256':state_baseline,'adaptive_policy':{'target_ips':target,'trace_design_verified_geometrically':trace_design is not None,'trace_sha256':trace_sha,'max_probes':probe_budget,'candidate_attempts':attempts,'probe_count':counter,'replayed_probes':sum(bool(p.get('reused_checkpoint')) for p in log),'replica_min':1,'replica_max':8,'stopping_rule':'first_repeatedly_healthy_target'},'note':'expanded capacity is a feasible lower bound; dynamic pilot still mandatory'}
                 break
             except ResizeRequired as e:
                 if generation>max_restarts: raise RuntimeError('VU calibration restart budget exhausted') from e

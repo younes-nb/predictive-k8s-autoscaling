@@ -22,3 +22,18 @@ def validate(payload, kind, expected=None):
         if not isinstance(data,dict) or str(data.get('userId',data.get('id')))!=str(expected): raise ValueError('user identity mismatch')
     else: raise ValueError('unknown contract')
     return data
+
+
+# Relative frequencies of the three already validated read-only workflows.
+# Keep a canonical order so the default deterministic k6 sequence is unchanged.
+DEFAULT_BUSINESS_MIX = {"travel": 55, "orders": 25, "user_profile": 20}
+
+def business_mix(config):
+    if config.get("workload_profile", "business") != "business":
+        raise ValueError("only the validated business profile is supported")
+    weights = config.get("business_mix", DEFAULT_BUSINESS_MIX)
+    if (not isinstance(weights, dict) or set(weights) != set(DEFAULT_BUSINESS_MIX)
+            or any(type(v) is not int or v <= 0 or v > 100 for v in weights.values())
+            or sum(weights.values()) != 100):
+        raise ValueError("business_mix requires positive integer percentages for travel, orders, user_profile summing to 100")
+    return {k: weights[k] for k in DEFAULT_BUSINESS_MIX}

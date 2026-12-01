@@ -5,7 +5,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from session_manager import Broker
 from process_evidence import ProcessSampler, DiscoverySampler
-from contracts import validate
+from contracts import validate, business_mix
 from environment_guard import observe, require_same
 from trace_design import read_trace, digest
 HERE=pathlib.Path(__file__).resolve().parent
@@ -89,7 +89,7 @@ def preflight(host,date,broker,profile,fixtures):
             validate(_probe_cold(host,f'/api/v1/{endpoint}',{'loginId':aid},token),'list')
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--config',required=True); p.add_argument('--out',required=True); a=p.parse_args(); cfg=json.load(open(a.config)); out=pathlib.Path(a.out).resolve(); out.mkdir(parents=True,exist_ok=False)
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--config',required=True); p.add_argument('--out',required=True); a=p.parse_args(); cfg=json.load(open(a.config)); cfg['business_mix']=business_mix(cfg); out=pathlib.Path(a.out).resolve(); out.mkdir(parents=True,exist_ok=False)
     host=cfg['host'].rstrip('/'); seed=pathlib.Path(cfg['seed_file']).resolve(); raw=json.load(seed.open()); vus=int(cfg['vus']); session_count=int(cfg.get('session_count',vus)); extra_count=int(cfg.get('new_login_accounts',0)); auth=cfg['auth']; profile=cfg.get('workload_profile','business');
     if vus<1 or session_count<vus or extra_count<0 or len(raw)<session_count+extra_count: raise ValueError('insufficient unique seed accounts')
     if auth['login_rate']>0 and extra_count<1: raise ValueError('new login accounts required')
@@ -117,7 +117,7 @@ def main():
         plan=plan_trace(w['csv'],start,mins,w['reference_ips'])
     else: raise ValueError('invalid workload mode')
     # Write only non-secret configuration and sanitized seeds. Avoid retaining seed JWTs.
-    os.chmod(out,0o700); safe_seed=out/'business_seeds.json'; safe_seed.write_text(json.dumps([{k:x.get(k) for k in ('username','accountId','contactsId')} for x in selected[:session_count]])); (out/'config.json').write_text(json.dumps(cfg,indent=2)+'\n'); (out/'manifest.json').write_text(json.dumps({'seed_sha256':digest(seed),'plan':plan,'vus':vus,'session_count':session_count,'new_login_accounts':extra_count},indent=2)+'\n')
+    os.chmod(out,0o700); safe_seed=out/'business_seeds.json'; safe_seed.write_text(json.dumps([{k:x.get(k) for k in ('username','accountId','contactsId')} for x in selected[:session_count]])); (out/'config.json').write_text(json.dumps(cfg,indent=2)+'\n'); (out/'manifest.json').write_text(json.dumps({'seed_sha256':digest(seed),'plan':plan,'vus':vus,'session_count':session_count,'new_login_accounts':extra_count,'business_mix':cfg['business_mix']},indent=2)+'\n')
     environment=observe(cfg)
     if environment: (out/'environment_before.json').write_text(json.dumps(environment,indent=2))
     fixture_path=out/'travel_fixtures.json'; fixture_path.write_text(json.dumps(fixtures))
@@ -130,7 +130,7 @@ def main():
             broker.prepare(); server=broker.server();
             if cfg.get('preflight',True): preflight(host,cfg['travel_date'],broker,profile,fixtures)
             elif not cfg.get('development_only',False): raise ValueError('preflight bypass requires development_only=true')
-            env=dict(os.environ,HOST=host,BROKER_URL='http://127.0.0.1:'+str(server.server_port),BROKER_KEY=broker.secret,SEED_FILE=str(safe_seed),PRE_ALLOCATED_VUS=str(vus),MAX_VUS=str(vus),TRAVEL_DATE=cfg['travel_date'],TRAVEL_FIXTURES=str(fixture_path),WORKLOAD_SEED=str(cfg.get('workload_seed',42)),WORKLOAD_PROFILE=profile,BUSINESS_SLO_MS=str(cfg.get('business_slo_ms',2000)),DRAIN=cfg.get('drain','120s'),RUNID=out.name,TRACE_COMPRESS='0')
+            env=dict(os.environ,HOST=host,BROKER_URL='http://127.0.0.1:'+str(server.server_port),BROKER_KEY=broker.secret,SEED_FILE=str(safe_seed),PRE_ALLOCATED_VUS=str(vus),MAX_VUS=str(vus),TRAVEL_DATE=cfg['travel_date'],TRAVEL_FIXTURES=str(fixture_path),WORKLOAD_SEED=str(cfg.get('workload_seed',42)),WORKLOAD_PROFILE=profile,BUSINESS_MIX=json.dumps(cfg['business_mix'],separators=(',',':')),BUSINESS_SLO_MS=str(cfg.get('business_slo_ms',2000)),DRAIN=cfg.get('drain','120s'),RUNID=out.name,TRACE_COMPRESS='0')
             env.pop('TT_USER_PASSWORD',None); env.pop('TT_ADMIN_PASSWORD',None)
             warm=cfg.get('warmup',{'ips':5,'seconds':120}); k6=cfg.get('k6_bin','k6')
             if warm['seconds']>0 and run_k6(constant(warm['ips'],warm['seconds']),'warmup',env,out,k6): raise RuntimeError('warmup k6 failed')

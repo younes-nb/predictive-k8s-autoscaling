@@ -4,7 +4,7 @@ import { check } from 'k6';
 import { Counter, Gauge, Trend } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
 import exec from 'k6/execution';
-import { classify } from './contracts.js';
+import { classify, businessMix } from './contracts.js';
 const HOST=__ENV.HOST, BROKER=__ENV.BROKER_URL, KEY=__ENV.BROKER_KEY;
 if (!HOST || !BROKER || !KEY) throw new Error('Use experiment.py / launch_k6.sh');
 function integer(name, fallback, min=0) { const n=Number(__ENV[name]||fallback); if(!Number.isSafeInteger(n)||n<min) throw new Error('invalid '+name); return n; }
@@ -227,9 +227,9 @@ function a_inside_payment(st) {
 
 const coverage=[[a_travel,10],[a_static,6],[a_menus,5],[a_leaf,4],[a_orders,5],[a_preserve,3],[a_pay,3],[a_admin,2],[a_voucher,2],[a_preserve_other,2],[a_user_profile,2],[a_cancel,2],[a_verifycode,2],[a_inside_payment,2]];
 // Read-heavy default avoids state drift and unvalidated mutation paths. Coverage is explicit experimental mode.
-const business=[[a_travel,55],[a_orders,25],[a_user_profile,20]];
 const profile=__ENV.WORKLOAD_PROFILE||'business';if(profile!=='business')throw new Error('coverage profile requires separate endpoint contracts and fixture validation before use');
-const BAG=[];for(const [fn,w] of (profile==='business'?business:coverage))for(let i=0;i<w;i++)BAG.push(fn);
+const actions={travel:a_travel,orders:a_orders,user_profile:a_user_profile};
+const BAG=businessMix(__ENV.BUSINESS_MIX===undefined?undefined:JSON.parse(__ENV.BUSINESS_MIX)).map(k=>actions[k]);
 const publicActions=new Set([a_travel,a_static,a_verifycode]);
 export function setup(){labAttempted.add(0);labGood.add(0);labSlow.add(0);labFailed.add(0);labTimeout.add(0);expectedGauge.add(expected);peakGauge.add(peak);if(__ENV.PHASE==='measurement'){const r=http.post(BROKER+'/begin',JSON.stringify({duration:PLAN.buckets.reduce((s,b)=>s+b.seconds,0)}),{headers:{'X-Broker-Key':KEY,'Content-Type':'application/json'},tags:{name:'local-session-broker',traffic:'broker'},timeout:'5s'});if(r.status!==200)throw new Error('broker could not begin independent schedule');}return {};}
 export default function(){
