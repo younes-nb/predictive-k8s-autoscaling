@@ -6,6 +6,15 @@
 
 # PROGRESS
 
+## 2026-12-01 — Controlled PoC final: no recovery; rollback to upstream
+- route:8 warm@20.5 (500m x8): p90 13739 ms goodput 0.62 drops 1.9% → WORSE (route scaling fails
+  at 300m and 500m). auth:300m@20.5 310 ms (no degradation). travel:8@20.5 730 ms/121 failed.
+- 6/10 probes; all interventions ineffective. Rollback: route/auth restored to upstream 500m/1
+  replica (no drift, 0 not-ready, gateway 200, no procs).
+- Limiting condition NOT causally established (failed interventions ≠ causal proof). MySQL 252/1000.
+- Original F5 NOT CERTIFIED; nonrecoverable measurements kept as robustness scenario.
+- Evidence: f5_adaptive/{poc_base205,poc_route8_205,route8_warm_205,auth300_base205,mixA_travel8_205}.
+
 ## 2026-12-01 — Controlled PoC cont.: auth:300m no degradation; route:8 warm retest
 - ts-auth-service @300m base@20.5: p90 310 ms (no significant degradation; auth not the
   bottleneck — travel path dominates). Auth-service rejected as controlled bottleneck.

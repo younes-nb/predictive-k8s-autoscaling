@@ -1,26 +1,24 @@
 # BLOCKERS
 
 ## Active
-- **Controlled scalable-bottleneck PoC: interventions INEFFECTIVE (stopped early, 3/10 probes).**
-  ts-route-service @ fixed 300m CPU: base@20.5 p90 3405 ms (CPU-limited degradation), route:8@20.5
-  p90 9174 ms / goodput 0.729 / drops 1.95% → scaling makes it WORSE (more pods → shared MySQL/Nacos
-  connection load saturates). ts-travel:8 @20.5 (Mix A) p90 730 ms, 121 failed → no recovery.
-  Rollback done: route-service restored to upstream 500m/1 replica (no drift).
-- **Specific limiting condition:** the shared MySQL/Nacos dependency saturates when the stateless
-  service is scaled horizontally (per-Pod connections), so horizontal scaling does not recover;
-  the only observed recovery (auth:4 @18.12) is below C0 under the old 200-VU contract.
-- Original F5 (55/25/20) remains NOT CERTIFIED; nonrecoverable measurements retained as robustness.
-- **Decision needed:** (A) a separately-justified shared-dependency fix (e.g., connection-pool/
-  Nacos capacity) with evidence, then re-run the controlled scenario; (B) accept NOT CERTIFIED and
-  finalize the research as a negative result with the robustness scenario; (C) a different
-  controlled design (e.g., a service with no shared-DB dependency).
+- **Controlled scalable-bottleneck PoC complete: NO recovery (6/10 probes, stopped).**
+  travel:8@20.5 730 ms/121 failed (no recovery); route:8@20.5 9174 ms (300m) / 13739 ms (500m)
+  → WORSE; auth:300m@20.5 310 ms (no degradation). Rollback done (route/auth upstream 500m, no drift).
+- **Specific limiting condition (not causally established):** horizontal scaling of the stateless
+  services (travel, route) does NOT recover the degraded rate — it makes it worse; auth scaling
+  does not degrade. MySQL connections 252/1000 (not the limit). The limiting component is NOT
+  causally identified (per instruction, failed interventions ≠ causal proof).
+- Original F5 (55/25/20) NOT CERTIFIED; nonrecoverable measurements retained as robustness scenario.
+- **Decision needed:** (A) a separately-justified shared-dependency fix with direct evidence
+  (per-component saturation trace), then re-run; (B) accept NOT CERTIFIED as the final negative
+  result (no recoverable envelope on this frozen cluster) and document the robustness scenario;
+  (C) a fundamentally different controlled design (service with no shared dependency).
 
 ## Resolved this session
-- Business-mix patch applied (73 tests, 1 skip; 381cfab); business_mix bound to F4/F5/frozen.
-- Business-mix screening (4/6): Mix A worse; Mix B auth:8 no recovery.
-- F4 revalidation @310 VUs PASS (lifecycle_verified, env match 35b9027a).
+- Business-mix patch (73 tests; 381cfab); business-mix screening (Mix A worse, Mix B no recovery).
+- F4 revalidation @310 VUs PASS (env match 35b9027a).
 - Memory telemetry fixed (paired [30s]; raw complete; sha ceebc3ac).
-- Collectors (Beyla edge + discovery) implemented + validated; diagnostics worktree f5diag (70 tests).
+- Collectors (Beyla edge + discovery) validated; diagnostics worktree f5diag (70 tests).
 - Original nonrecoverable measurements retained as robustness scenario.
 
 ## Known limitations (not blockers)
