@@ -116,7 +116,11 @@ USER_POOL=${USER_POOL:-$SEED_POOL}
 PRE_ALLOC=${PRE_ALLOCATED_VUS:-$SEED_POOL}
 MAX_VUS=${MAX_VUS:-$SEED_POOL}
 K6_RUN_S=$((TEST_MIN * 60))
-K6_DEADLINE_OFFSET=${K6_DEADLINE_OFFSET:-$((K6_RUN_S + 120))}
+# Deadline runs from LAUNCH_EPOCH (phase 2), but experiment.py does ~600 s
+# auth-prep + 60 s warmup before the measurement k6 starts. Add a prep buffer so
+# the full K6_RUN_S measurement is never truncated (2026-12-01: +120 truncated
+# the last ~8 min of the 4 h F7 run).
+K6_DEADLINE_OFFSET=${K6_DEADLINE_OFFSET:-$((K6_RUN_S + 1200))}
 COLLECT_DUR=${COLLECT_DUR:-$K6_RUN_S}
 TOOLS_END_OFFSET=${TOOLS_END_OFFSET:-$((K6_RUN_S + 600))}
 TARGET_URL=${TARGET_URL:-}
