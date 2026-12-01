@@ -4,7 +4,7 @@ metadata:
   name: ts-admin-basic-info-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -12,7 +12,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -24,7 +24,7 @@ metadata:
   name: ts-admin-order-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -32,7 +32,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -44,7 +44,7 @@ metadata:
   name: ts-admin-route-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -64,7 +64,7 @@ metadata:
   name: ts-admin-travel-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -72,7 +72,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 4
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -84,7 +84,7 @@ metadata:
   name: ts-admin-user-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -104,7 +104,7 @@ metadata:
   name: ts-assurance-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -112,7 +112,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -124,7 +124,7 @@ metadata:
   name: ts-auth-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -132,7 +132,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -144,7 +144,7 @@ metadata:
   name: ts-avatar-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -164,7 +164,7 @@ metadata:
   name: ts-basic-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -172,7 +172,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -184,7 +184,7 @@ metadata:
   name: ts-cancel-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -204,7 +204,7 @@ metadata:
   name: ts-config-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -212,7 +212,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -224,7 +224,7 @@ metadata:
   name: ts-consign-price-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -244,7 +244,7 @@ metadata:
   name: ts-consign-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -264,7 +264,7 @@ metadata:
   name: ts-contacts-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -272,7 +272,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 4
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -284,7 +284,7 @@ metadata:
   name: ts-execute-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -301,30 +301,10 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: ts-food-map-service-hpa
-  namespace: train-ticket
-spec:
-  maxReplicas: 10
-  metrics:
-  - resource:
-      name: cpu
-      target:
-        averageUtilization: 80
-        type: Utilization
-    type: Resource
-  minReplicas: 3
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: ts-food-map-service
----
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
   name: ts-food-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -332,7 +312,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -344,7 +324,7 @@ metadata:
   name: ts-inside-payment-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -364,7 +344,7 @@ metadata:
   name: ts-news-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -372,7 +352,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -384,7 +364,7 @@ metadata:
   name: ts-notification-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -404,7 +384,7 @@ metadata:
   name: ts-order-other-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -412,7 +392,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -424,7 +404,7 @@ metadata:
   name: ts-order-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -432,7 +412,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 4
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -444,7 +424,7 @@ metadata:
   name: ts-payment-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -452,7 +432,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 4
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -464,7 +444,7 @@ metadata:
   name: ts-preserve-other-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -484,7 +464,7 @@ metadata:
   name: ts-preserve-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -492,7 +472,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -504,7 +484,7 @@ metadata:
   name: ts-price-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -524,7 +504,7 @@ metadata:
   name: ts-rebook-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -544,7 +524,7 @@ metadata:
   name: ts-route-plan-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -564,7 +544,7 @@ metadata:
   name: ts-route-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -572,7 +552,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -584,7 +564,7 @@ metadata:
   name: ts-seat-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -592,7 +572,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -604,7 +584,7 @@ metadata:
   name: ts-security-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -612,7 +592,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -624,7 +604,7 @@ metadata:
   name: ts-station-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -632,7 +612,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 4
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -644,7 +624,7 @@ metadata:
   name: ts-ticket-office-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -652,7 +632,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -661,30 +641,10 @@ spec:
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: ts-ticketinfo-service-hpa
-  namespace: train-ticket
-spec:
-  maxReplicas: 10
-  metrics:
-  - resource:
-      name: cpu
-      target:
-        averageUtilization: 80
-        type: Utilization
-    type: Resource
-  minReplicas: 4
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: ts-ticketinfo-service
----
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
   name: ts-train-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -704,7 +664,7 @@ metadata:
   name: ts-travel-plan-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -724,7 +684,7 @@ metadata:
   name: ts-travel-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -732,7 +692,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -744,7 +704,7 @@ metadata:
   name: ts-travel2-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -752,7 +712,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 4
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -764,7 +724,7 @@ metadata:
   name: ts-ui-dashboard-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -772,7 +732,7 @@ spec:
         averageUtilization: 80
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 1
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -784,7 +744,7 @@ metadata:
   name: ts-user-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -804,7 +764,7 @@ metadata:
   name: ts-verification-code-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu
@@ -824,7 +784,7 @@ metadata:
   name: ts-voucher-service-hpa
   namespace: train-ticket
 spec:
-  maxReplicas: 10
+  maxReplicas: 8
   metrics:
   - resource:
       name: cpu

@@ -6,6 +6,11 @@
 
 # PROGRESS
 
+## 2026-12-01 — HPA fixed; launching F7 dev dataset
+- HPA template: 40 HPAs, all minReplicas=1 / maxReplicas=8 (was 10/3); removed non-existent ts-food-map-service, ts-ticketinfo-service. YAML valid.
+- All pre-F7 checks pass: NASA coverage (39693/39531/162), safety (node 2.5/32, MySQL 252/1000), stress pilot (p90 1354ms genuine degradation at 30-ips peak), rebuild no zero-fill, HPA 1-8, base restored.
+- Launching F7 dev dataset (4h HPA, trace start_min 17580, ref 41.75). Original F5 NOT CERTIFIED; F5b/F8 reserved.
+
 ## 2026-12-01 — Pre-F7 final verification
 1. NASA coverage: canonical 39693 min, observed 39531, missing 162, 1995-07-01T04:00→07-28T17:32, sha bdd8a0a6.
 2. Safety for 30-ips ceiling (NOT CH): node 2.5/32 cores, MySQL 252/1000, 500-VU generator <36 cap.
