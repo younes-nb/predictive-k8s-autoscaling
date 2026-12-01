@@ -6,6 +6,24 @@
 
 # PROGRESS
 
+## 2026-12-01 — Controlled scalable-bottleneck PoC: ineffective; rollback done
+- ts-route-service @300m: base@20.5 3405 ms (CPU-limited), route:8@20.5 9174 ms goodput 0.729
+  drops 1.95% → WORSE (shared MySQL/Nacos saturates with more pods). ts-travel:8@20.5 730 ms/121
+  failed → no recovery. 3/10 probes; stopped early.
+- Rollback: route-service restored to upstream 500m/1 replica (no drift, 0 not-ready, gateway 200).
+- Limiting condition: shared MySQL/Nacos saturates on horizontal scaling (per-Pod connections).
+- Original F5 NOT CERTIFIED; nonrecoverable measurements kept as robustness scenario.
+- Evidence: f5_adaptive/{poc_base205,poc_route8_205,mixA_travel8_205}.
+
+## 2026-12-01 — Controlled scalable-bottleneck PoC (route-service, route:300m)
+- Selected ts-route-service (read-heavy, stateless, horizontally scalable); fixed per-Pod CPU
+  limit 300m (request 100m) — CPU-bound route queries; DB/Nacos/gateway headroom verified.
+  300m starts acceptably (1/1 Ready, route 200/39ms); 200m too slow to Ready (rejected).
+- PoC step 1+2 (base@20.5, route:300m): p90 3405 ms, goodput 0.849 → clear CPU-limited degradation.
+- PoC step 3+4 (route:8 @20.5, route:300m): recovery probe running (background).
+- Budget ≤10 physical probes. Travel:8 PoC earlier failed (shared bottleneck) → travel rejected.
+- Provisioning profile (Ansible) + rollback to upstream (500m) pending PoC success.
+
 ## 2026-12-01 — Business-mix screening: no recovery; propose controlled scalable-bottleneck
 - Mix A (70/15/15) base@20.5 893 ms (worse). Mix B (40/35/25): 20.5 86 ms healthy, 32 323 ms
   degraded, auth:8@32 360 ms (no recovery). 4/6 screening; stopped early. No full restart.
