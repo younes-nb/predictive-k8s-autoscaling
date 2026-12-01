@@ -1,7 +1,16 @@
 # BLOCKERS
 
-## Active
-- **Controlled scalable-bottleneck PoC exhausted (10/10): NO recovery on this frozen cluster.**
+## Active (genuine prerequisites)
+- **F7 blocked: missing `pbscaler/.venv/bin/python`** (orchestrator requires it). `python3.10` unavailable (only 3.12.3); pinned pbscaler venv (3.10.12) absent.
+- **Aurora-R blocked: `/aurora-r` directory missing/empty** (no source to update/train).
+- Applied: load_testing_heldout_120min.patch (select_heldout.py + manifest checks; 83 tests); run_experiment.sh frozen-slice branch. Frozen slice ready: audit_results/f5_adaptive/train_slice_0900_1300.csv (09:00-13:00, peak 43/min).
+- Cluster frozen (base restored, 0 not-ready, gateway 200, no procs/HPA). Original F5 NOT CERTIFIED; F5b/F8 reserved.
+
+## Resolved this session
+- Combined Jul+Aug canonical (89281 min, 81396 observed); in-window pilot PASS (p90 575ms genuine degradation); HPA 40 min1/max8; fail-closed plan checks; dataset-quality 100% coverage.
+- Automatic trace selection patch; F5a capacity profile (C0=19.02, D0=20.5, certified CH=None).
+
+## (prior) Controlled scalable-bottleneck PoC exhausted (10/10): NO recovery
   route@300m: base 3405 ms, route:4 431 ms (best), route:6 2037, route:8 9174; station:4 15003 ms;
   travel:8 730 ms/121 failed; auth:300m 310 ms (no degradation). All scaling interventions worse
   or ineffective. Rollback done (route/station/auth upstream 500m, no drift, 0 not-ready).
