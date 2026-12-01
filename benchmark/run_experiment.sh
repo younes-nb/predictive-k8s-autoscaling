@@ -752,15 +752,12 @@ else
 fi
 
 sleep 10
-KSZ=0
 for _i in $(seq 1 30); do
-  KSZ=$(on_loadgen "wc -c < '$CONSOLE_SRC' 2>/dev/null" 2>/dev/null || echo 0)
-  case "$KSZ" in (''|*[!0-9]*) KSZ=0;; esac
-  [ "$KSZ" -ge 100 ] && break
+  pgrep -f 'k6 run' >/dev/null 2>&1 && break
   sleep 10
 done
-[ "$KSZ" -lt 100 ] && die "k6 console log size=$KSZ after 300 s — k6 did not start"
-log "k6 console confirmed growing (size=$KSZ)"
+pgrep -f 'k6 run' >/dev/null 2>&1 || die "k6 did not start after 300 s"
+log "k6 process confirmed running"
 
 # ---------- phase 4: traffic detection ----------
 if [ "$SKIP_TRAFFIC_GATE" = "1" ]; then
