@@ -6,6 +6,16 @@
 
 # PROGRESS
 
+## 2026-12-01 — Pre-F7 final verification
+1. NASA coverage: canonical 39693 min, observed 39531, missing 162, 1995-07-01T04:00→07-28T17:32, sha bdd8a0a6.
+2. Safety for 30-ips ceiling (NOT CH): node 2.5/32 cores, MySQL 252/1000, 500-VU generator <36 cap.
+3. F6 stress plan: 40 min, 1.2-34.7 ips (mean 25.1), 35 min>=C0, 32 min>=D0.
+4. Stress pilot (12:40-13:20, peak 30.9): p90 1354 ms (genuine degradation), goodput 0.867, complete, env MATCH.
+5. Delivery/auth/generator/telemetry valid; base restored (0 drift).
+6. rebuild_train_data.py: no zero/forward-fill; tracks no_data_rows+coverage.
+7. HPA AUDIT: template maxReplicas 10 (>8), minReplicas 3 (>1), 2 non-existent targets → MUST FIX to 1-8 before F7.
+- F7 SUSPENDED pending HPA template fix. Original F5 NOT CERTIFIED. F5b/F8 reserved.
+
 ## 2026-12-01 — Dataset-quality validation PASS; all automatic-selection requirements met
 - Dataset builder (benchmark/rebuild_train_data.py, --mimir-url .../prometheus) on f6_pilot window:
   360 rows, front_p90_samples 360, no_data_rows 0, coverage 100%, labels_violation 0.
