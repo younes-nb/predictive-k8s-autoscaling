@@ -129,7 +129,15 @@ def main():
         cap,max_vus=generator_limits(load(gen_path),environment['sha256'])
         cfg['ceiling_ips']=cap; cfg['max_verified_vus']=max_vus
         cfg['generator_evidence_sha256']=digest(gen_path)
-        cfg.setdefault('start_ips',1)
+        # Initial screening-rate hint: derived automatically from compatible
+        # prior measurements (e.g. a healthy HPA run) + generator qualification,
+        # never hard-coded. Falls back to a small exploratory start.
+        if 'start_ips' not in cfg:
+            hint_path=cfg.get('rate_hint_file')
+            if hint_path and os.path.exists(hint_path):
+                cfg['start_ips']=float(json.load(open(hint_path))['start_ips'])
+            else:
+                cfg['start_ips']=1
         if exp['vus']>max_vus: raise ValueError('initial VUs exceed measured loadgen cap')
         if not cfg.get('require_stable_discovery'): raise ValueError('characterization requires discovery evidence')
     if a.resume:

@@ -141,5 +141,6 @@
     "max_probes": 24,
     "measurement_ceiling_gain": 1.5,
     "min_ips": 1
-  }
+  },
+  "rate_hint_file": "/tmp/opencode/rate_hint.json"
 }
