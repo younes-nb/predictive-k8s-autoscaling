@@ -37,6 +37,11 @@ def run_probe(template, seed_path, rate, seconds, out_dir, vus, name=None):
     cfg['warmup'] = {'ips': 0, 'seconds': 0}
     cfg['preflight'] = False
     cfg['development_only'] = True
+    # Fast auth PREP only (setup); steady-state renewal/login contract is unchanged.
+    cfg.setdefault('auth', {})
+    cfg['auth']['prepare_rate'] = 10.0
+    cfg['auth']['prepare_concurrency'] = 8
+    cfg['auth']['prepare_max_duration'] = 300
     cfg.pop('before_measurement_command', None)
     cfg.pop('after_measurement_command', None)
     cfg.pop('capacity_match', None)
@@ -78,12 +83,12 @@ def main():
     warm_rate = min(a.start_rate, 5.0)
     warm, _ = run_probe(template, seed_path, warm_rate, a.probe_seconds, out, 32, name='gen_warmup')
     duration_s = max(0.05, (warm.get('business_p95_ms') or 1000) / 1000.0)
-    max_seed_vus = max(8, a.seed_accounts - 4)
-    # 2) geometric rate ramp; generator-healthy = no drops, VU not exhausted.
+    max_seed_vus = max(8, a.seed_accounts - 8)
+    # 2) geometric rate ramp at the full VU pool; generator-healthy = no drops.
     rate = a.start_rate; verified_max_ips = 0.0; verified_max_vus = 32
     ledger = []
     while rate <= a.max_rate:
-        vus = int(min(max_seed_vus, 3000, max(8, math.ceil(rate * duration_s * 2.0))))
+        vus = max_seed_vus
         s, run_dir = run_probe(template, seed_path, rate, a.probe_seconds, out, vus)
         ms = json.load(open(run_dir / 'measurement_summary.json'))['metrics']
         vu_peak = float(ms.get('vus', {}).get('max', 0) or 0)
@@ -103,7 +108,7 @@ def main():
         raise SystemExit('no generator-healthy rate; cannot qualify capacity')
     # 3) verify the derived bound with a final sustained run (safety 0.8).
     bound = math.floor(verified_max_ips * 0.8 * 60) / 60
-    vus = int(min(max_seed_vus, 3000, max(8, math.ceil(bound * duration_s * 2.0))))
+    vus = max_seed_vus
     s, run_dir = run_probe(template, seed_path, bound, a.probe_seconds, out, vus, name='gen_verify')
     if not (s['complete'] and s['drop_ratio'] <= 0.001):
         raise SystemExit('derived bound failed verification run')
