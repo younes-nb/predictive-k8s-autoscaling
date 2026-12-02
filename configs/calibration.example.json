@@ -12,10 +12,10 @@
     "new_login_accounts": 8,
     "auth": {
       "concurrency": 4,
-      "prepare_rate": 1.0,
-      "prepare_concurrency": 2,
+      "prepare_rate": 10.0,
+      "prepare_concurrency": 8,
       "prepare_timeout": 30,
-      "prepare_max_duration": 900,
+      "prepare_max_duration": 300,
       "renew_period": 2700,
       "login_rate": 0.2,
       "timeout": 10,
@@ -44,7 +44,11 @@
     "drain": "30s",
     "preflight": true,
     "k6_bin": "/usr/local/bin/k6",
-    "seed_file": "/users/younes02/audit_results/f5_adaptive/seeds.json"
+    "seed_file": "/users/younes02/audit_results/f5_adaptive/seeds.json",
+    "environment_check_command": [
+      "python3",
+      "/users/younes02/predictive-k8s-autoscaling/load_testing/adapters/site_environment_check.py"
+    ]
   },
   "characterization_only": true,
   "generator_capacity_evidence": "/tmp/opencode/gencap_full/generator_capacity_evidence.json",
