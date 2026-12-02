@@ -6,6 +6,12 @@
 
 # PROGRESS
 
+## 2026-12-02 — Generator capacity measured; calibrate.py running
+- Generator capacity (600-account seed, emulab): **verified_max_ips=320** (400 ips sustained 0 drops, 0.8 safety bound), **verified_max_vus=592**, environment_sha256=`70a15149...`. Evidence: /tmp/opencode/gencap_full/generator_capacity_evidence.json. App is slow under load (business iteration p95 25s at 200 ips) but generator delivers 0 drops up to 400 ips.
+- Template auth prep sped up (prepare_rate 10, setup-only; steady-state renewal/login unchanged). Identity stable (generator_capacity.py/configs not in identity file set).
+- **calibrate.py RUNNING** (background, configs/calibration.example.json → /tmp/opencode/calib_run): characterization_only, start 1→ceiling 320 ips, 45 stateless svcs max 8, discovery evidence. ~2h. Produces calibration_profile.json (C0/D0).
+- Next: autotune (pilot+ceiling adapters) → freeze + controllers.json → F4 → F7.
+
 ## 2026-12-02 — Reservation-adaptive adapters implemented; gencap running
 - Implemented live adapters (committed fdbd5ab): `adapters/generator_capacity.py` (real constant-rate probes → generator_capacity_evidence.json), `adapters/pilot_adapter.py` (HPA-on training-only pilot → {run,evidence}), `adapters/ceiling_adapter.py` (2 fixed-replica ceiling probes → extended profile), `adapters/site_controller_inventory.sh`.
 - Configs: `configs/experiment_template.json`, `configs/calibration.example.json` (characterization_only:true, NO ceiling_ips, wired reset/state/controller/probe-evidence/discovery, 45 stateless svcs max 8).

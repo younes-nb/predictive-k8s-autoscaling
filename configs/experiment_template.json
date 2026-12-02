@@ -26,5 +26,6 @@
   "drain": "30s",
   "preflight": true,
   "k6_bin": "/usr/local/bin/k6",
-  "seed_file": "/users/younes02/audit_results/f5_adaptive/seeds.json"
+  "seed_file": "/users/younes02/audit_results/f5_adaptive/seeds.json",
+  "environment_check_command": ["python3", "/users/younes02/predictive-k8s-autoscaling/load_testing/adapters/site_environment_check.py"]
 }
