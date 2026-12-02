@@ -1,5 +1,11 @@
 #!/bin/bash
 set -euo pipefail
+# Legacy paths do not implement reservation-local capacity or lifecycle gates.
+if [[ "${ALLOW_LEGACY_DIAGNOSTIC:-0}" != 1 || ! "${TEST_MIN:-}" =~ ^[0-9]+$ || "${TEST_MIN:-0}" -lt 1 || "${TEST_MIN:-0}" -gt 60 ]]; then
+    echo 'Legacy runner is diagnostic-only (explicit 1–60 minute TEST_MIN); use experiment.py for F7/F8.' >&2
+    exit 2
+fi
+
 cd "$(dirname "$0")/.."
 
 MCR_CSV="${MCR_CSV:-/proj/k8sautoscaledl-PG0/nasa/jul13-14/http_mcr_NASA_jul95.csv}"
@@ -234,7 +240,7 @@ if [[ -x /opt/loadgen/launch_k6_legacy.sh ]]; then
   if [ ! -f "/opt/loadgen/$MCR_NAME" ] && [ -f "$MCR_CSV" ]; then
     cp "$MCR_CSV" "/opt/loadgen/$MCR_NAME"
   fi
-  exec env TARGET_URL="$TARGET_URL" \
+  exec env ALLOW_LEGACY_DIAGNOSTIC=1 TARGET_URL="$TARGET_URL" \
     MCR_CSV="/opt/loadgen/$MCR_NAME" \
     MAX_REQUESTS="$MAX_REQUESTS" USER_POOL="$USER_POOL" \
     SEED_FILE=/opt/loadgen/seeds/tt_users.json \
@@ -264,7 +270,7 @@ if ! ssh "${SSH_OPTS[@]}" -o ConnectTimeout=10 loadgen 'test -f /opt/loadgen/see
 fi
 
 exec ssh "${SSH_OPTS[@]}" -o ServerAliveInterval=30 -o ServerAliveCountMax=10 loadgen \
-  "env TARGET_URL='$TARGET_URL' \
+  "env ALLOW_LEGACY_DIAGNOSTIC=1 TARGET_URL='$TARGET_URL' \
    MCR_CSV='/opt/loadgen/$MCR_NAME' \
    MAX_REQUESTS='$MAX_REQUESTS' USER_POOL='$USER_POOL' \
    SEED_FILE=/opt/loadgen/seeds/tt_users.json \

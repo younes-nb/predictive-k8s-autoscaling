@@ -128,7 +128,8 @@ def select_development(csv,c0,d0,*,ceiling=None,references=None,
                        train_minutes=240,eval_minutes=60,gap=60,stride=1,
                        near_fraction=1.0,valley_fraction=.8,
                        min_stress_minutes=10,min_contiguous_minutes=10,
-                       min_valley_minutes=5,min_train_degraded_minutes=1):
+                       min_valley_minutes=5,min_train_degraded_minutes=1,
+                       min_comparison_degraded_minutes=0,comparison_exclusions=()):
     """Search the whole canonical dataset, with one common reference rate.
 
     By default use interval intersection, not an arbitrary reference grid.
@@ -146,7 +147,13 @@ def select_development(csv,c0,d0,*,ceiling=None,references=None,
     args=(stride,min_stress_minutes,min_contiguous_minutes,min_valley_minutes,
           math.ceil(near*60),math.floor(valley*60),math.floor(ceiling*60))
     train=_windows(x,observed,train_minutes,*args,math.ceil(d0*60),min_train_degraded_minutes)
-    ev=_windows(x,observed,eval_minutes,*args)
+    allowed=observed.copy()
+    for r in comparison_exclusions:
+        a,b=r['start_min'],r['end_exclusive_min']
+        if type(a) is not int or type(b) is not int or not 0<=a<b<=len(x) or not str(r.get('reason','')).strip():
+            raise ValueError('invalid comparison exclusion')
+        allowed[a:b]=[False]*(b-a)
+    ev=_windows(x,allowed,eval_minutes,*args,math.ceil(d0*60),min_comparison_degraded_minutes)
     if references is None:
         # Every nonempty overlap contains the larger of its two lower endpoints.
         coords=sorted({w[1] for w in train+ev})
@@ -181,7 +188,7 @@ def select_development(csv,c0,d0,*,ceiling=None,references=None,
         for role,w,n in [('training',t,train_minutes),('comparison',e,eval_minutes)]:
             rates=[math.floor(v*ref*60+.5)/60 for v in x[w[0]:w[0]+n]]
             ds[role]=diagnostics(rates,near,valley,d0,ceiling)
-        if ds['training']['minutes_at_or_above_D0']<min_train_degraded_minutes: continue
+        if ds['training']['minutes_at_or_above_D0']<min_train_degraded_minutes or ds['comparison']['minutes_at_or_above_D0']<min_comparison_degraded_minutes: continue
         if any(d['minutes_above_ceiling'] or d['minutes_near_boundary']<min_stress_minutes or
                d['longest_near_boundary_minutes']<min_contiguous_minutes or
                d['longest_healthy_valley_minutes']<min_valley_minutes for d in ds.values()):
@@ -201,7 +208,8 @@ def select_development(csv,c0,d0,*,ceiling=None,references=None,
                 constraints={'initial_healthy_ips':c0,'initial_degraded_ips':d0,
                              'near_boundary_ips':near,'valley_ips':valley,
                              'min_stress_minutes':min_stress_minutes,'min_contiguous_minutes':min_contiguous_minutes,
-                             'min_valley_minutes':min_valley_minutes,'min_train_degraded_minutes':min_train_degraded_minutes},
+                             'min_valley_minutes':min_valley_minutes,'min_train_degraded_minutes':min_train_degraded_minutes,
+                             'min_comparison_degraded_minutes':min_comparison_degraded_minutes},
                 selection={'gap_minutes':gap,'stride':stride,'method':'chronological interval intersection; max canonical transition score',
                            'canonical_minutes':len(x),'observed_minutes':sum(observed),
                            'eligible_training_windows':len(train),'eligible_comparison_windows':len(ev),

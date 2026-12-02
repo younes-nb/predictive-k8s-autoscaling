@@ -127,6 +127,8 @@ def main():
     # Write only non-secret configuration and sanitized seeds. Avoid retaining seed JWTs.
     os.chmod(out,0o700); safe_seed=out/'business_seeds.json'; safe_seed.write_text(json.dumps([{k:x.get(k) for k in ('username','accountId','contactsId')} for x in selected[:session_count]])); (out/'config.json').write_text(json.dumps(cfg,indent=2)+'\n'); (out/'manifest.json').write_text(json.dumps({'seed_sha256':digest(seed),'plan':plan,'vus':vus,'session_count':session_count,'new_login_accounts':extra_count,'business_mix':cfg['business_mix']},indent=2)+'\n')
     environment=observe(cfg)
+    from capacity_match import verify_launch
+    verify_launch(cfg,plan,environment)
     if environment: (out/'environment_before.json').write_text(json.dumps(environment,indent=2))
     fixture_path=out/'travel_fixtures.json'; fixture_path.write_text(json.dumps(fixtures))
     with (out/'auth_events.jsonl').open('w') as log:

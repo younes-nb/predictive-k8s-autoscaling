@@ -75,7 +75,7 @@ def _tree_hash(repo, subdirs):
 MEASUREMENT_FILES=(
     'experiment.py','session_manager.py','contracts.py','trace_design.py',
     'auth_reconcile.py','analyze_run.py','process_evidence.py','auth_probe.py',
-    'auth_calibrate.py','f4_acceptance.py','environment_guard.py',
+    'auth_calibrate.py','f4_acceptance.py','environment_guard.py','capacity_match.py',
     'k6/trainticket.js','k6/contracts.js','adapters/site_environment_check.py',
     'adapters/probe_evidence.py','adapters/auth_interval_evidence.py',
     'adapters/site_controller_inventory.py','adapters/controller_check.sh',
@@ -95,7 +95,10 @@ def _local_hw():
     mem = _run(['bash', '-c', "awk '/MemTotal/{printf \"%.0f\\n\", $2*1024}' /proc/meminfo"]).strip()
     kernel = _run(['uname', '-r']).strip()
     osi = _run(['bash', '-c', '. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME"']).strip()
-    return _host_hw(_run(['hostname']).strip(), cores, mem, kernel, osi, ['loadgen'])
+    result=_host_hw(_run(['hostname']).strip(), cores, mem, kernel, osi, ['loadgen'])
+    result['boot_identity_sha256']=_sha('/proc/sys/kernel/random/boot_id')
+    result['cpu_model']=_run(['bash','-c',"grep -m1 'model name' /proc/cpuinfo || uname -m"]).strip()
+    return result
 
 def _remote_hw(host, roles):
     out = _run(['ssh', '-o', 'ConnectTimeout=8', '-o', 'BatchMode=yes', host,
@@ -104,7 +107,9 @@ def _remote_hw(host, roles):
     parts = out.split(None, 4)
     if len(parts) != 5:
         raise RuntimeError('unparseable remote hardware from ' + host)
-    return _host_hw(parts[0], parts[1], parts[2], parts[3], parts[4], roles)
+    result=_host_hw(parts[0], parts[1], parts[2], parts[3], parts[4], roles)
+    result['boot_identity_sha256']=_run(['ssh','-o','ConnectTimeout=8','-o','BatchMode=yes',host,'sha256sum /proc/sys/kernel/random/boot_id'],timeout=25).split()[0]
+    return result
 
 def _image_digests(ns):
     """Map deployment -> {container: imageID digest}, deduped, replica-independent.
@@ -154,6 +159,11 @@ def collect():
         roles = sorted(k.split('/')[-1] for k in m['labels'] if k.startswith('node-role.kubernetes.io/'))
         hw[m['name']] = _host_hw(m['name'], s['capacity']['cpu'], _mem_bytes(s['capacity']['memory']),
                                  s['nodeInfo']['kernelVersion'], s['nodeInfo']['osImage'], roles)
+        # Distinguish reservations even with identical names/core counts.
+        info=s['nodeInfo']; node_identity={k:info.get(k) for k in ('machineID','systemUUID','bootID','architecture')}
+        if not m.get('uid') or not all(node_identity.values()): raise RuntimeError('missing node hardware identity')
+        hw[m['name']]['node_identity_sha256']=hashlib.sha256(json.dumps(dict(node_identity,uid=m['uid']),sort_keys=True).encode()).hexdigest()
+        hw[m['name']]['allocatable']=s['allocatable']
     # loadgen (local) and monitoring host are required, replica-independent roles.
     hw['loadgen'] = _local_hw()
     hw[mon_host] = _remote_hw(mon_host, ['monitoring'])

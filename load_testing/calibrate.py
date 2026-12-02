@@ -11,6 +11,7 @@ from contracts import business_mix
 from environment_guard import observe, require_same
 from adaptive_calibration import ProbeBook, initial_search, expanded_search, target_rate, replica_candidates, trace_target, next_candidate, candidate_feedback
 from calibration_checkpoint import Checkpoint, atomic_json, file_hash
+from capacity_match import generator_limits, contract_sha, load
 from calibration_site_evidence import verify_discovery, verify_candidates
 HERE=pathlib.Path(__file__).resolve().parent
 cfg_global={}
@@ -118,6 +119,19 @@ def main():
     initial=snapshot(ns); base={n:d['replicas'] for n,d in initial['deployments'].items()}; candidates=cfg.get('expanded_candidates'); exp=copy.deepcopy(cfg['experiment']); exp['business_mix']=business_mix(exp); limits=cfg['criteria']; counter=0; log=[]
     environment=observe(exp,required=True)
     exp['expected_environment_sha256']=environment['sha256']
+    characterization=cfg.get('characterization_only',False)
+    if type(characterization) is not bool: raise ValueError('invalid characterization mode')
+    if characterization:
+        # Never inherit a ceiling from a different reservation. The loadgen cap
+        # is measured separately; it is not an application capacity claim.
+        if 'ceiling_ips' in cfg: raise ValueError('remove fixed ceiling_ips for reservation-local characterization')
+        gen_path=cfg['generator_capacity_evidence']
+        cap,max_vus=generator_limits(load(gen_path),environment['sha256'])
+        cfg['ceiling_ips']=cap; cfg['max_verified_vus']=max_vus
+        cfg['generator_evidence_sha256']=digest(gen_path)
+        cfg.setdefault('start_ips',1)
+        if exp['vus']>max_vus: raise ValueError('initial VUs exceed measured loadgen cap')
+        if not cfg.get('require_stable_discovery'): raise ValueError('characterization requires discovery evidence')
     if a.resume:
         if (out/'calibration_profile.json').exists(): raise ValueError('completed profile already exists')
         require_same(json.loads((out/'environment.json').read_text()),environment)
@@ -244,8 +258,35 @@ def main():
             generation+=1; generation_start=len(log)
             try:
                 initial_book=book(base,f'g{generation}_initial')
-                c0=initial_search(initial_book,cfg['start_ips'],cfg['ceiling_ips'],cfg.get('tolerance',.1),adaptive.get('min_ips',1),adaptive.get('initial_degraded_hint_ips'))
+                c0=initial_search(initial_book,cfg['start_ips'],cfg['ceiling_ips'],cfg.get('tolerance',.1),adaptive.get('min_ips',1),None if characterization else adaptive.get('initial_degraded_hint_ips'))
                 degraded=[p for p in log[generation_start:] if p.get('healthy') is False and p['rate']==c0['degraded']]
+                if characterization:
+                    # Confirm a modest higher measurement ceiling, not CH. A
+                    # failed safety/telemetry check aborts rather than certifying.
+                    from adaptive_calibration import quantize
+                    gain=adaptive.get('measurement_ceiling_gain',1.5)
+                    if not isinstance(gain,(int,float)) or not math.isfinite(gain) or not 1<=gain<=2:
+                        raise ValueError('measurement ceiling gain must be in [1,2]')
+                    ceiling=min(cfg['ceiling_ips'],quantize(c0['degraded']*gain))
+                    rate=c0['degraded']
+                    while rate<ceiling:
+                        rate=min(ceiling,quantize(rate*1.25+1/60))
+                        initial_book.test(rate,confirm=rate==ceiling)
+                    initial_book.test(ceiling,True)
+                    current=log[generation_start:]
+                    def refs(rate):
+                        return sorted({p['path'] for p in current if p['rate']==rate and 'healthy' in p})
+                    result={'profile_kind':'reservation_capacity_characterization_v1',
+                        'certified_recoverable_CH':None,'certified_recoverable':False,
+                        'environment_sha256':environment['sha256'],'contract_sha256':contract_sha(exp),
+                        'generator_evidence_sha256':cfg['generator_evidence_sha256'],
+                        'initial_capacity':c0,'safe_measurement_ceiling_ips':ceiling,
+                        'healthy_probe_refs':refs(c0['healthy']),'degraded_probe_refs':refs(c0['degraded']),
+                        'ceiling_probe_refs':refs(ceiling),'fixed_vus':exp['vus'],
+                        'session_count':exp['session_count'],'initial_replicas':base,
+                        'fixture_state_sha256':state_baseline,'calibration_generation':generation,
+                        'note':'Static measurement safety only; HPA stress pilot and F4 required.'}
+                    break
                 target=target_rate(c0['degraded'],cfg['ceiling_ips'],adaptive.get('min_expanded_gain_ratio',.25),adaptive.get('min_expanded_gain_ips',2))
                 trace_design=None
                 if trace_req:
@@ -310,5 +351,8 @@ def main():
     if trace_req and digest(trace_req['canonical_csv'])!=trace_sha: raise RuntimeError('canonical trace changed')
     final_state=adapter('state_check_command',ns)
     if final_state.get('state_verified') is not True or final_state.get('fixture_state_sha256')!=state_baseline or digest(exp['seed_file'])!=seed_hash: raise RuntimeError('final fixture state drift')
+    if characterization:
+        if digest(cfg['generator_capacity_evidence'])!=cfg['generator_evidence_sha256']: raise ValueError('generator evidence changed')
+        atomic_json(out/'final_experiment_template.json',exp)
     tmp=out/'calibration_profile.json.tmp'; tmp.write_text(json.dumps(result,indent=2)); tmp.replace(out/'calibration_profile.json');print(json.dumps(result,indent=2))
 if __name__=='__main__':main()
