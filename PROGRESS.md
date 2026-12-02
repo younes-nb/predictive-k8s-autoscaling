@@ -6,6 +6,12 @@
 
 # PROGRESS
 
+## 2026-12-02 — Reservation-adaptive adapters implemented; gencap running
+- Implemented live adapters (committed fdbd5ab): `adapters/generator_capacity.py` (real constant-rate probes → generator_capacity_evidence.json), `adapters/pilot_adapter.py` (HPA-on training-only pilot → {run,evidence}), `adapters/ceiling_adapter.py` (2 fixed-replica ceiling probes → extended profile), `adapters/site_controller_inventory.sh`.
+- Configs: `configs/experiment_template.json`, `configs/calibration.example.json` (characterization_only:true, NO ceiling_ips, wired reset/state/controller/probe-evidence/discovery, 45 stateless svcs max 8).
+- Generator capacity full measurement RUNNING (600-account seed, start 50→max 400 ips, ~600s auth prep/probe; detached PID 4191367, out /tmp/opencode/gencap_full). App is slow (business iteration 2–7s) so generator is VU-bound.
+- Next: gencap evidence → calibrate.py → capacity_match autotune (pilot+ceiling) → freeze → F7.
+
 ## 2026-12-02 — Reservation-adaptive objective started; F7z triaged; identity captured
 - Applied `load_testing_reservation_adaptive.patch` (93 tests OK); framework: capacity_match.py (select/autotune/freeze/audit-training), calibrate.py characterization_only, site_environment_check identity.
 - F7z preserved → `/users/younes02/audit_results/f7z_preserved/` (19M). Audit: used MODERN experiment.py runner, but stale low rate — trace scaled to reference 41.75 → mean 10.3 / peak 30 ips (=max_requests 1800/min). New cluster 0 violations. Unit mismatch: old calibration probes 30k–480k/min (500–8000/s) vs F7z 30/s.
