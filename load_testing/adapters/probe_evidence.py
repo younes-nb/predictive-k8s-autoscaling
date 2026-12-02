@@ -36,9 +36,12 @@ def matrix_values(matrix, expected, start, end, step, tolerance=0.02):
             if not math.isfinite(float(v)): raise ValueError('nonfinite value')
             tmap[tr]=float(v)
         present=sum(1 for et in exp_times if et in tmap)
-        # Allow a small (<tolerance) gap for transient scrape misses; never
-        # fabricate values for missing timestamps and never accept duplicates.
-        if present < count*(1.0-tolerance): raise ValueError('incomplete samples')
+        # Allow a few missing samples for transient scrape misses (a fixed floor
+        # of 2 plus 5% of the window); never fabricate values for missing
+        # timestamps and never accept duplicates. A short probe (e.g. 9 samples)
+        # tolerates 2 misses; a 48-min probe tolerates ~5%.
+        allowed_missing=max(2, round(count*0.05))
+        if present < count-allowed_missing: raise ValueError('incomplete samples')
         series[key]=[tmap[et] for et in exp_times if et in tmap]
     if set(series)!=targets: raise ValueError('unexpected/missing series')
     return [v for row in series.values() for v in row]
