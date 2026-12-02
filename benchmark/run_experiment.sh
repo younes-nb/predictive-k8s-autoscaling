@@ -149,6 +149,10 @@ LOADGEN_HOME=${LOADGEN_HOME:-/opt/loadgen}
 K6_BIN=${K6_BIN:-/usr/local/bin/k6}
 KUBECTL_BIN=${KUBECTL_BIN:-/usr/local/bin/kubectl}
 FAILURE_LOG_DIR=${FAILURE_LOG_DIR:-$LOADGEN_HOME/failure_logs}
+# The archive destination must exist and be writable by this user; a missing or
+# root-owned $LOADGEN_HOME/failure_logs makes `tar` exit 2 (2026-12-01 F7z).
+mkdir -p "$FAILURE_LOG_DIR" 2>/dev/null || FAILURE_LOG_DIR="${TMPDIR:-/tmp}/loadgen_failure_logs"
+mkdir -p "$FAILURE_LOG_DIR" 2>/dev/null || true
 # The k6 generator, its seed file and the launch wrapper all come from the REPO,
 # not from a copy under $LOADGEN_HOME. They used to be copied to a fixed path
 # before every run, which meant the repo and the deployed copy could drift (the
