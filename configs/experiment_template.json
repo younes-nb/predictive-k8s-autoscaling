@@ -1,7 +1,7 @@
 {
   "host": "http://10.10.1.50",
-  "vus": 32,
-  "session_count": 32,
+  "vus": 592,
+  "session_count": 592,
   "new_login_accounts": 8,
   "auth": {
     "concurrency": 4,
@@ -13,19 +13,33 @@
     "login_rate": 0.2,
     "timeout": 10,
     "min_ttl": 60,
-    "renewal_recovery_offsets": [60, 180]
+    "renewal_recovery_offsets": [
+      60,
+      180
+    ]
   },
   "workload_profile": "business",
   "workload_seed": 42,
   "travel_date": "2026-12-03",
   "travel_fixtures": [
-    {"service": "travelservice", "origin": "nanjing", "destination": "shanghai", "trip_id": "G1234"}
+    {
+      "service": "travelservice",
+      "origin": "nanjing",
+      "destination": "shanghai",
+      "trip_id": "G1234"
+    }
   ],
   "business_slo_ms": 2000,
-  "warmup": {"ips": 1, "seconds": 60},
+  "warmup": {
+    "ips": 1,
+    "seconds": 60
+  },
   "drain": "30s",
   "preflight": true,
   "k6_bin": "/usr/local/bin/k6",
   "seed_file": "/users/younes02/audit_results/f5_adaptive/seeds.json",
-  "environment_check_command": ["python3", "/users/younes02/predictive-k8s-autoscaling/load_testing/adapters/site_environment_check.py"]
+  "environment_check_command": [
+    "python3",
+    "/users/younes02/predictive-k8s-autoscaling/load_testing/adapters/site_environment_check.py"
+  ]
 }
