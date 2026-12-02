@@ -25,6 +25,7 @@ def main():
     manifest_path, pilot_plan_path, attempt_dir = sys.argv[1:4]
     m = json.load(open(manifest_path)); pp = json.load(open(pilot_plan_path))
     attempt = pathlib.Path(attempt_dir).resolve()
+    attempt.mkdir(parents=True, exist_ok=True)
     template = json.load(open(TEMPLATE))
     controllers = json.load(open(CONTROLLERS))['HPA']
     csv = m.get('canonical_csv') or os.environ.get('RA_CANONICAL_CSV')
@@ -44,7 +45,9 @@ def main():
     (attempt / 'environment_before.json').write_text(json.dumps(env_before, indent=2))
     subprocess.run([sys.executable, str(HERE.parent / 'experiment.py'),
                     '--config', str(cp), '--out', str(run_dir)], check=True,
-                   timeout=pp['test_min'] * 60 + 1800)
+                   timeout=pp['test_min'] * 60 + 1800,
+                   stdout=(attempt / 'experiment_stdout.log').open('w'),
+                   stderr=subprocess.STDOUT)
     env_after = observe(cfg, required=True)
     (attempt / 'environment_after.json').write_text(json.dumps(env_after, indent=2))
     s = summarize(run_dir, window_seconds=5, http_slo_ms=200)

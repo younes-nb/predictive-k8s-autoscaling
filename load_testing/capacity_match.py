@@ -102,11 +102,12 @@ def select_pair(csv, profile_path, exclusion_path, *, ceiling=None):
     return m
 
 
-def label_quality(summary, min_fraction=.10, max_fraction=.40, min_coverage=.95):
+def label_quality(summary, min_fraction=.10, max_fraction=.30, min_coverage=.95):
     """Raw request-window SLO labels, independent of HPA decisions.
 
     This is a stress/class-balance screen, not proof of PBScaler feature quality.
-    Missing windows are never counted as healthy.
+    Missing windows are never counted as healthy. Final acceptance prefers a
+    genuine ~10-30% violating-window ratio under HPA (not merely 2-80%).
     """
     rows=summary['window_p90']; observed=[r for r in rows if r['samples']>0 and number(r['p90_ms'])]
     bad=sum(r['p90_ms']>summary['http_slo_ms'] for r in observed)
@@ -165,9 +166,9 @@ def verify_pilot(csv, manifest, run, evidence, *, require_balance=True):
         or evidence.get('measurement_seconds')!=s['planned_seconds']
         or not s['complete'] or s['drop_ratio']>.001 or s['broker_errors']):
         raise ValueError('pilot validity, headroom or controller evidence failed')
-    quality=label_quality(s,min_fraction=.02,max_fraction=.80)
+    quality=label_quality(s)
     if require_balance and not quality['accepted']:
-        raise ValueError('pilot lacks measured SLO class diversity or valid coverage: '+json.dumps(quality))
+        raise ValueError('pilot lacks measured SLO class diversity (target ~10-30% violating) or valid coverage: '+json.dumps(quality))
     return quality
 
 
@@ -262,12 +263,17 @@ def verify_static_ceiling(profile):
 
 
 def next_ceiling(current, d0, fraction):
-    """Bounded feedback from *training-only HPA* observations, not NASA geometry alone."""
+    """Bounded feedback from *training-only HPA* observations, not NASA geometry alone.
+
+    Targets a genuine ~10-30% violating-window ratio: increase if too healthy
+    (<10%), reduce if too degraded (>30%), never below D0. A 2-80% ratio is NOT
+    automatically suitable.
+    """
     if fraction is None or not number(fraction) or not 0<=fraction<=1:
         raise ValueError('missing pilot class balance, not a load signal')
-    if fraction<.02:
+    if fraction<.10:
         return math.ceil(current*1.25*60)/60
-    if fraction>.80:
+    if fraction>.30:
         return max(d0,math.floor(current*.8*60)/60)
     return current
 
