@@ -27,9 +27,11 @@ def main():
     attempt = pathlib.Path(attempt_dir).resolve()
     template = json.load(open(TEMPLATE))
     controllers = json.load(open(CONTROLLERS))['HPA']
-    csv = m['canonical_csv'] if 'canonical_csv' in m else m['canonical_sha256']
+    csv = m.get('canonical_csv') or os.environ.get('RA_CANONICAL_CSV')
+    if not csv:
+        raise SystemExit('manifest lacks canonical_csv and RA_CANONICAL_CSV not set')
     cfg = copy.deepcopy(template)
-    cfg['workload'] = {'mode': 'trace', 'csv': m['canonical_csv'],
+    cfg['workload'] = {'mode': 'trace', 'csv': csv,
                        'start_min': pp['start_min'], 'test_min': pp['test_min'],
                        'reference_ips': pp['reference_ips']}
     cfg['before_measurement_command'] = controllers['before_measurement_command']
