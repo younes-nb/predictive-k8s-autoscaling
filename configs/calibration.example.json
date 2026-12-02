@@ -51,7 +51,7 @@
     ]
   },
   "characterization_only": true,
-  "generator_capacity_evidence": "/tmp/opencode/gencap_v2/generator_capacity_evidence.json",
+  "generator_capacity_evidence": "/tmp/opencode/gencap_v3/generator_capacity_evidence.json",
   "start_ips": 1,
   "require_stable_discovery": true,
   "require_edge_candidate_evidence": false,
