@@ -1,0 +1,141 @@
+{
+  "namespace": "train-ticket",
+  "criteria": {
+    "http_p90_ms": 200,
+    "min_goodput_ratio": 0.95,
+    "max_drop_ratio": 0.001
+  },
+  "experiment": {
+    "host": "http://10.10.1.50",
+    "vus": 32,
+    "session_count": 32,
+    "new_login_accounts": 8,
+    "auth": {
+      "concurrency": 4,
+      "prepare_rate": 1.0,
+      "prepare_concurrency": 2,
+      "prepare_timeout": 30,
+      "prepare_max_duration": 900,
+      "renew_period": 2700,
+      "login_rate": 0.2,
+      "timeout": 10,
+      "min_ttl": 60,
+      "renewal_recovery_offsets": [
+        60,
+        180
+      ]
+    },
+    "workload_profile": "business",
+    "workload_seed": 42,
+    "travel_date": "2026-12-03",
+    "travel_fixtures": [
+      {
+        "service": "travelservice",
+        "origin": "nanjing",
+        "destination": "shanghai",
+        "trip_id": "G1234"
+      }
+    ],
+    "business_slo_ms": 2000,
+    "warmup": {
+      "ips": 1,
+      "seconds": 60
+    },
+    "drain": "30s",
+    "preflight": true,
+    "k6_bin": "/usr/local/bin/k6",
+    "seed_file": "/users/younes02/audit_results/f5_adaptive/seeds.json"
+  },
+  "characterization_only": true,
+  "generator_capacity_evidence": "/tmp/opencode/gencap_full/generator_capacity_evidence.json",
+  "start_ips": 1,
+  "require_stable_discovery": true,
+  "require_edge_candidate_evidence": false,
+  "reset_command": [
+    "bash",
+    "load_testing/adapters/reset.sh",
+    "train-ticket",
+    "/users/younes02/audit_results/reservation_adaptive/initial_replicas.json",
+    "900"
+  ],
+  "state_check_command": [
+    "bash",
+    "load_testing/adapters/state_check.sh"
+  ],
+  "controller_check_command": [
+    "bash",
+    "load_testing/adapters/controller_check.sh",
+    "load_testing/adapters/site_controller_inventory.sh"
+  ],
+  "probe_evidence_command": [
+    "python3",
+    "load_testing/adapters/probe_evidence.py",
+    "--policy",
+    "load_testing/adapters/runtime-evidence-policy.json"
+  ],
+  "discovery_evidence_command": [
+    "python3",
+    "load_testing/adapters/discovery_evidence.py"
+  ],
+  "scalable_max_replicas": {
+    "ts-admin-basic-info-service": 8,
+    "ts-admin-order-service": 8,
+    "ts-admin-route-service": 8,
+    "ts-admin-travel-service": 8,
+    "ts-admin-user-service": 8,
+    "ts-assurance-service": 8,
+    "ts-auth-service": 8,
+    "ts-avatar-service": 8,
+    "ts-basic-service": 8,
+    "ts-cancel-service": 8,
+    "ts-config-service": 8,
+    "ts-consign-price-service": 8,
+    "ts-consign-service": 8,
+    "ts-contacts-service": 8,
+    "ts-delivery-service": 8,
+    "ts-execute-service": 8,
+    "ts-food-delivery-service": 8,
+    "ts-food-service": 8,
+    "ts-gateway-service": 8,
+    "ts-inside-payment-service": 8,
+    "ts-news-service": 8,
+    "ts-notification-service": 8,
+    "ts-order-other-service": 8,
+    "ts-order-service": 8,
+    "ts-payment-service": 8,
+    "ts-preserve-other-service": 8,
+    "ts-preserve-service": 8,
+    "ts-price-service": 8,
+    "ts-rebook-service": 8,
+    "ts-route-plan-service": 8,
+    "ts-route-service": 8,
+    "ts-seat-service": 8,
+    "ts-security-service": 8,
+    "ts-station-food-service": 8,
+    "ts-station-service": 8,
+    "ts-ticket-office-service": 8,
+    "ts-train-food-service": 8,
+    "ts-train-service": 8,
+    "ts-travel-plan-service": 8,
+    "ts-travel-service": 8,
+    "ts-travel2-service": 8,
+    "ts-user-service": 8,
+    "ts-verification-code-service": 8,
+    "ts-voucher-service": 8,
+    "ts-wait-order-service": 8
+  },
+  "retain_candidate_replicas_between_probes": false,
+  "reset_hook_replica_only": false,
+  "settle_seconds": 30,
+  "probe_seconds": 120,
+  "repeats": 2,
+  "tolerance": 0.1,
+  "gateway_warmup_attempts": 12,
+  "gateway_warmup_sleep_seconds": 5,
+  "adapter_timeout_seconds": 180,
+  "adaptive": {
+    "max_probes": 24,
+    "measurement_ceiling_gain": 1.5,
+    "min_ips": 1
+  }
+}
