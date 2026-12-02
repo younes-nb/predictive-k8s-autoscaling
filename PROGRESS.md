@@ -6,6 +6,14 @@
 
 # PROGRESS
 
+## 2026-12-02 — Reservation-adaptive objective started; F7z triaged; identity captured
+- Applied `load_testing_reservation_adaptive.patch` (93 tests OK); framework: capacity_match.py (select/autotune/freeze/audit-training), calibrate.py characterization_only, site_environment_check identity.
+- F7z preserved → `/users/younes02/audit_results/f7z_preserved/` (19M). Audit: used MODERN experiment.py runner, but stale low rate — trace scaled to reference 41.75 → mean 10.3 / peak 30 ips (=max_requests 1800/min). New cluster 0 violations. Unit mismatch: old calibration probes 30k–480k/min (500–8000/s) vs F7z 30/s.
+- tar rc=2 root cause: `FAILURE_LOG_DIR=$LOADGEN_HOME/failure_logs` (legacy /opt/loadgen, root-owned). FIXED: mkdir -p + fallback to /tmp (commit 4f66da6).
+- cold reset fail: `ts-consign-price-service` CrashLoopBackOff (InitData JPA getSingleResult throws at startup; 18 restarts) + slow Spring Boot start (~353s) > wait_ready timeout. DB pods (ts-mysql, nacosdb-mysql, nacos) all Running. Pod deleted to restart; base drift 0.
+- **Reservation identity captured**: emulab cluster (node0/1...emulab.net), 32 cores / 64 GB per node, 8 nodes. environment_sha256=`70a15149232372c5cbfbbf8ee8ee71921d226cd6df26d322227dd1c1e48ac267`. Saved `audit_results/reservation_adaptive/environment_before.json`. NOTE: this is NOT the clemson 40-core cluster from old AGENTS.md — all old calibration invalid.
+- Next: recover ts-consign-price/prove reset → generator capacity → calibrate.py → implement pilot+ceiling adapters → autotune → freeze → F7.
+
 ## 2026-12-01 — Held-out selector dry-run PASS (offline); all offline tooling verified
 - `select_heldout.py` dry-run (provisional ledger, real freeze after F7): valid 120-min window start_min 17880 (1995-07-13 14:00-16:00Z), includes never-executed 14:05-15:05 window. Diagnostics: peak 24.95 ips, mean 17.15, 38 near-boundary (longest 12), **27 D0-minutes**, 9-min healthy valley, 0 above ceiling → all constraints satisfied. Frozen manifest has constraints/selection/ref 41.7496/ceiling 30.
 - Offline tooling now all verified: regression 83 OK; archive_raw.sh written; build_run_report NaN-safe + runs; PBScaler RF trainer runs in venv; Aurora-R mapped (live-model design gap in BLOCKERS); held-out selector works.
