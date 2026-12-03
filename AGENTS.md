@@ -78,13 +78,13 @@ formats and mounts at `/var/lib/monitoring` (`monitoring_disk_device: /dev/sdb`)
   from the LoadBalancer Service. Masters are `NoSchedule`; the benchmark is on
   `lab.example.com/worker=true`, the autoscalers on the masters.
 - **The whole toolchain was Istio-coupled and is now source-agnostic**: the
-  traffic gate, the dataset builder and AURORA-R read Envoy/Beyla. `RED_SOURCE`
+  traffic gate, the dataset builder and PROPOSED AUTOSCALER read Envoy/Beyla. `RED_SOURCE`
   / `--source auto|istio|beyla` selects the RED source.
-- **AURORA-R ran twice on 14-Jul 1 h @ 10k** (step13 blind, step15 active):
+- **PROPOSED AUTOSCALER ran twice on 14-Jul 1 h @ 10k** (step13 blind, step15 active):
   0 % SLO violations, 100 % dataset coverage, 6 actions, 93 % of decisions
   blocked by one unsettled rollout. Report:
   `/proj/k8sautoscaledl-PG0/reports/stage7_28/exp13jul/aurorar_post_migration_20261124.md`.
-- **AURORA-R is live** (image `v0.1.0-20261124T164414Z`, `slo_source=beyla`,
+- **PROPOSED AUTOSCALER is live** (image `v0.1.0-20261124T164414Z`, `slo_source=beyla`,
   `max_slo_age_s=75`) and owns the replicas; the 42 HPAs are suspended (saved in
   the `aurora-r-hpa-state` ConfigMap and `/tmp/opencode/aurora-r/hpa_state.json`).
   `benchmark/hooks/aurora_r/{up,down,cold_start}.sh` manage it.

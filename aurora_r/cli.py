@@ -1,4 +1,4 @@
-"""AURORA-R command line: capture, train, run, inspect and reconcile actions."""
+"""PROPOSED AUTOSCALER command line: capture, train, run, inspect and reconcile actions."""
 import argparse,json,time
 from pathlib import Path
 
@@ -12,7 +12,7 @@ def main(argv=None):
     if argv and argv[0]=='train':
         from .train.train import main as train_main
         return train_main(argv[1:])
-    ap=argparse.ArgumentParser(prog='aurora-r')
+    ap=argparse.ArgumentParser(prog='proposed-autoscaler')
     sub=ap.add_subparsers(dest='command',required=True)
     run=sub.add_parser('run',help='run the horizontal controller (shadow by default)')
     run.add_argument('--config',required=True)

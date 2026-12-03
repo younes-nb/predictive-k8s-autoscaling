@@ -10,14 +10,14 @@
 - Recalibrated (probe_evidence opt-in tolerance changed identity): gencap v5 → calibrate v5 (C0=18.7, D0=20.75, ceiling=31.13) → pilot v5 ref32 (26% violating, accepted, all evidence booleans from actual kubectl/probe checks) → F4 v5 verified → **freeze v5** (travel_date 2026-12-04): training_hpa.json + comparison_{hpa,pbscaler,aurora-r}.json.
 - **F7z (official F7, frozen config ref32) VALID**: 100% coverage, 10.6% k6 violations, k6 exit 0. Dataset at /proj/.../f7z_dataset (Mimir features + k6 labels).
 - pilot_adapter.py evidence fix (actual kubectl/controller/probe, no hard-coded) + probe_evidence opt-in tolerance (93 tests).
-- Next: Aurora-R GraphSnapshots (metrics.py + canonical SLO) → Stage-1 training → smoke/shadow → F8 (one 2h/method) → reports.
+- Next: proposed autoscaler GraphSnapshots (metrics.py + canonical SLO) → Stage-1 training → smoke/shadow → F8 (one 2h/method) → reports.
 
 ## 2026-12-03 — Option A SLO reconstruction + PBScaler RF trained
 - **Option A authorized**: client-observed application HTTP P90 (k6 app_http_duration_ms), 5s windows, 200ms, 0=violation/1=satisfaction/-1=unknown. `benchmark/reconstruct_slo.py` rebuilds train_data.csv labels from raw k6 samples (Mimir per-service features preserved).
 - **F7 reconstructed**: 2880 labeled, **305 violations (10.6%)**, 2575 healthy, both classes, 0 nodata. F7 raw archive 55G on mon1 (CHECKSUMS_OK, 8358 files). F7 preserved at audit_results/reservation_adaptive/f7_run + /proj/.../f7.
 - **PBScaler RF trained** (pbscaler/.venv): 138 features (46 svc × 3), 2304 train/565 test (viol 141/163), acc 0.651, recall 0.178, auc 0.511. Model+cards at /proj/.../models/pbscaler. LIMITATION: replica diversity all=1 (HPA didn't scale at this load) — documented, no fake labels.
 - Frozen configs (ref 32, f6e5348d) at /tmp/opencode/frozen + audit_results/reservation_adaptive/frozen.
-- Next: Aurora-R Stage-1 shadow model (no eligible interventions → shadow), smoke tests, F8 (one 2h/method), reports.
+- Next: proposed autoscaler Stage-1 shadow model (no eligible interventions → shadow), smoke tests, F8 (one 2h/method), reports.
 
 ## 2026-12-02 — Generator capacity measured; calibrate.py running
 - Generator capacity (600-account seed, emulab): **verified_max_ips=320** (400 ips sustained 0 drops, 0.8 safety bound), **verified_max_vus=592**, environment_sha256=`70a15149...`. Evidence: /tmp/opencode/gencap_full/generator_capacity_evidence.json. App is slow under load (business iteration p95 25s at 200 ips) but generator delivers 0 drops up to 400 ips.
@@ -41,7 +41,7 @@
 
 ## 2026-12-01 — Held-out selector dry-run PASS (offline); all offline tooling verified
 - `select_heldout.py` dry-run (provisional ledger, real freeze after F7): valid 120-min window start_min 17880 (1995-07-13 14:00-16:00Z), includes never-executed 14:05-15:05 window. Diagnostics: peak 24.95 ips, mean 17.15, 38 near-boundary (longest 12), **27 D0-minutes**, 9-min healthy valley, 0 above ceiling → all constraints satisfied. Frozen manifest has constraints/selection/ref 41.7496/ceiling 30.
-- Offline tooling now all verified: regression 83 OK; archive_raw.sh written; build_run_report NaN-safe + runs; PBScaler RF trainer runs in venv; Aurora-R mapped (live-model design gap in BLOCKERS); held-out selector works.
+- Offline tooling now all verified: regression 83 OK; archive_raw.sh written; build_run_report NaN-safe + runs; PBScaler RF trainer runs in venv; proposed autoscaler mapped (live-model design gap in BLOCKERS); held-out selector works.
 - F7 HPA 4h still running (`f7_hpa_20261201T223115Z`).
 
 ## 2026-12-01 — Reporting + PBScaler RF pipeline verified offline (F7 still running)
@@ -55,7 +55,7 @@
   - k6 start check now polls the **k6 process** (not console log size) for up to **1200 s** (`K6_START_POLL`), because `experiment.py` does ~600 s sequential auth prep (500 session + 100 new logins @1/s) + 60 s warmup before the measurement k6 starts.
   - launch subshell now `export PATH="$HOME/.local/bin:$PATH"` (env check needs kubectl) and uses `python3 -u` (unbuffered, so errors aren't lost).
 - **F7 HPA 4 h launched cleanly** (run `f7_hpa_20261201T223115Z`, PID 3911414): k6 started, traffic detected +512 s, 310 VUs, ~8 it/s, status in progress. Frozen slice `train_slice_0900_1300.csv`, ref 41.75, max-requests 1800, HPA min1/max8.
-- F5 remains NOT CERTIFIED (unchanged). Next (after F7 validates ~100% coverage, k6 exit 0): PBScaler RF dataset/model, Aurora-R models, 120-min held-out freeze, smoke tests, F8 runs, archives, reporting.
+- F5 remains NOT CERTIFIED (unchanged). Next (after F7 validates ~100% coverage, k6 exit 0): PBScaler RF dataset/model, proposed autoscaler models, 120-min held-out freeze, smoke tests, F8 runs, archives, reporting.
 
 ## 2026-12-01 — Combined Jul+Aug canonical; all F7 pre-checks pass
 1. Combined canonical (trace_design build --raw Jul95+Aug95): 89281 min (Jul 1-Aug 31), observed 81396, missing 7884 (Hurricane Erin), sha 74a79c3f, sources [14995aed Aug, 199109ed Jul]. Persistent: audit_results/f5_adaptive/canonical_combined.csv.

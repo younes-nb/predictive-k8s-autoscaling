@@ -28,7 +28,7 @@ class AuroraController:
             # confidence, so the model accreditation gate does not apply. It is
             # still bound by every other guard: single writer, per-service
             # bounds, SLO validity, lifecycle stability.
-            print('[aurora-r] live mode with the deterministic rule policy; '
+            print('[proposed-autoscaler] live mode with the deterministic rule policy; '
                   'the learned response model is not in the decision path',
                   flush=True)
     @staticmethod
