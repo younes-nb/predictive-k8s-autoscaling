@@ -6,6 +6,13 @@
 
 # PROGRESS
 
+## 2026-12-03 — Option A SLO reconstruction + PBScaler RF trained
+- **Option A authorized**: client-observed application HTTP P90 (k6 app_http_duration_ms), 5s windows, 200ms, 0=violation/1=satisfaction/-1=unknown. `benchmark/reconstruct_slo.py` rebuilds train_data.csv labels from raw k6 samples (Mimir per-service features preserved).
+- **F7 reconstructed**: 2880 labeled, **305 violations (10.6%)**, 2575 healthy, both classes, 0 nodata. F7 raw archive 55G on mon1 (CHECKSUMS_OK, 8358 files). F7 preserved at audit_results/reservation_adaptive/f7_run + /proj/.../f7.
+- **PBScaler RF trained** (pbscaler/.venv): 138 features (46 svc × 3), 2304 train/565 test (viol 141/163), acc 0.651, recall 0.178, auc 0.511. Model+cards at /proj/.../models/pbscaler. LIMITATION: replica diversity all=1 (HPA didn't scale at this load) — documented, no fake labels.
+- Frozen configs (ref 32, f6e5348d) at /tmp/opencode/frozen + audit_results/reservation_adaptive/frozen.
+- Next: Aurora-R Stage-1 shadow model (no eligible interventions → shadow), smoke tests, F8 (one 2h/method), reports.
+
 ## 2026-12-02 — Generator capacity measured; calibrate.py running
 - Generator capacity (600-account seed, emulab): **verified_max_ips=320** (400 ips sustained 0 drops, 0.8 safety bound), **verified_max_vus=592**, environment_sha256=`70a15149...`. Evidence: /tmp/opencode/gencap_full/generator_capacity_evidence.json. App is slow under load (business iteration p95 25s at 200 ips) but generator delivers 0 drops up to 400 ips.
 - Template auth prep sped up (prepare_rate 10, setup-only; steady-state renewal/login unchanged). Identity stable (generator_capacity.py/configs not in identity file set).
