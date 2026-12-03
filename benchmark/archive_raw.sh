@@ -45,7 +45,7 @@ ssh "$MON1" "sudo mkdir -p '$SNAP' && sudo rsync -a --delete '$MIMIR_SRC/' '$SNA
 
 # Per-file SHA256 manifest generated on the monitoring host (source of truth).
 log "generating checksums + manifest on $MON1"
-ssh "$MON1" "cd '$SNAP' && sudo find . -type f -print0 | sort -z | xargs -0 sudo sha256sum > '$SNAP/SHA256SUMS' && sudo du -sb '$SNAP' > '$SNAP/SIZE_BYTES'"
+ssh "$MON1" "cd '$SNAP' && sudo find . -type f -print0 | sort -z | xargs -0 sudo sha256sum | sudo tee '$SNAP/SHA256SUMS' >/dev/null && sudo du -sb '$SNAP' | sudo tee '$SNAP/SIZE_BYTES' >/dev/null"
 
 # Pull the small manifest/checksums (not the heavy blocks) to durable storage.
 mkdir -p "$OUT_DIR/mimir" "$OUT_DIR/loki"
