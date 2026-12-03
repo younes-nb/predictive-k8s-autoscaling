@@ -51,7 +51,37 @@ def main():
     env_after = observe(cfg, required=True)
     (attempt / 'environment_after.json').write_text(json.dumps(env_after, indent=2))
     s = summarize(run_dir, window_seconds=5, http_slo_ms=200)
-    # strict evidence booleans from aligned live data
+    # ---- actual runtime evidence (no hard-coded success) -------------------
+    ns = os.environ.get('RA_NS', 'train-ticket')
+    def kubectl(*args):
+        return json.loads(subprocess.check_output(['kubectl', *args, '-o', 'json'], text=True, timeout=60))
+    # replica bounds: every deployment's spec replicas in [1,8]
+    deps = kubectl('-n', ns, 'get', 'deployments')['items']
+    bounds_ok = all(1 <= int(d['spec'].get('replicas', 1)) <= 8 for d in deps)
+    # controller exclusivity: only the HPA we manage, no other writers
+    hpas = kubectl('-n', ns, 'get', 'hpa')['items']
+    ext = {}
+    try:
+        inv = os.environ.get('RA_CONTROLLER_INVENTORY', str(HERE / 'site_controller_inventory.sh'))
+        ext = json.loads(subprocess.check_output(['bash', inv, ns], text=True, timeout=180))
+    except Exception as exc:
+        ext = {'inventory_complete': False, 'error': type(exc).__name__}
+    controller_exclusive = bool(ext.get('inventory_complete') and not ext.get('active_controllers'))
+    # runtime headroom: strict Mimir interval evidence for the pilot
+    headroom = False
+    try:
+        rep = run_dir.parent / (run_dir.name + '.replicas.json')
+        rep.write_text(json.dumps({d['metadata']['name']: d['spec'].get('replicas', 1) for d in deps}))
+        subprocess.run(['rm', '-f', str(run_dir / 'interval_telemetry.jsonl')], check=False)
+        ev_out = subprocess.check_output(
+            [sys.executable, str(HERE / 'probe_evidence.py'), '--policy',
+             str(HERE / 'runtime-evidence-policy.json'), ns, str(run_dir)],
+            text=True, timeout=300, stderr=subprocess.DEVNULL)
+        pe = json.loads(ev_out)
+        (run_dir / 'calibration_evidence.json').write_text(json.dumps(pe, indent=2))
+        headroom = bool(pe.get('runtime_headroom') and pe.get('generator_healthy'))
+    except Exception as exc:
+        pe = {'error': type(exc).__name__}
     ev = {
         'controller': 'HPA',
         'environment_sha256': env_before['sha256'],
@@ -59,12 +89,13 @@ def main():
         'measurement_seconds': s['planned_seconds'],
         'telemetry_verified': env_before['sha256'] == env_after['sha256'] == m['environment_sha256'],
         'generator_healthy': bool(s['complete'] and s['drop_ratio'] <= 0.001 and not s['broker_errors']),
-        'runtime_headroom': bool(s['full_run_goodput_ratio'] is not None and s['full_run_goodput_ratio'] >= 0.0),
-        'controller_exclusive': True,
-        'replica_bounds_verified': True,
+        'runtime_headroom': headroom,
+        'controller_exclusive': controller_exclusive,
+        'replica_bounds_verified': bounds_ok,
         'reset_verified': env_before['sha256'] == env_after['sha256'],
         'evidence_refs': [str(run_dir), str(attempt / 'environment_before.json'),
-                          str(attempt / 'environment_after.json')],
+                          str(attempt / 'environment_after.json'),
+                          str(run_dir / 'calibration_evidence.json')],
     }
     ev_path = attempt / 'pilot_evidence.json'
     ev_path.write_text(json.dumps(ev, indent=2))
