@@ -138,6 +138,9 @@ def main():
                 cfg['start_ips']=float(json.load(open(hint_path))['start_ips'])
             else:
                 cfg['start_ips']=1
+        # Clamp the screening start to the measured ceiling (a hint above the
+        # generator cap is not a valid starting rate).
+        cfg['start_ips']=min(cfg['start_ips'], cfg['ceiling_ips'])
         if exp['vus']>max_vus: raise ValueError('initial VUs exceed measured loadgen cap')
         if not cfg.get('require_stable_discovery'): raise ValueError('characterization requires discovery evidence')
     if a.resume:
