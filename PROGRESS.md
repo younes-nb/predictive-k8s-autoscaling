@@ -6,6 +6,12 @@
 
 # PROGRESS
 
+## 2026-12-03 — Freeze v5 (e2724d24) + F7z valid
+- Recalibrated (probe_evidence opt-in tolerance changed identity): gencap v5 → calibrate v5 (C0=18.7, D0=20.75, ceiling=31.13) → pilot v5 ref32 (26% violating, accepted, all evidence booleans from actual kubectl/probe checks) → F4 v5 verified → **freeze v5** (travel_date 2026-12-04): training_hpa.json + comparison_{hpa,pbscaler,aurora-r}.json.
+- **F7z (official F7, frozen config ref32) VALID**: 100% coverage, 10.6% k6 violations, k6 exit 0. Dataset at /proj/.../f7z_dataset (Mimir features + k6 labels).
+- pilot_adapter.py evidence fix (actual kubectl/controller/probe, no hard-coded) + probe_evidence opt-in tolerance (93 tests).
+- Next: Aurora-R GraphSnapshots (metrics.py + canonical SLO) → Stage-1 training → smoke/shadow → F8 (one 2h/method) → reports.
+
 ## 2026-12-03 — Option A SLO reconstruction + PBScaler RF trained
 - **Option A authorized**: client-observed application HTTP P90 (k6 app_http_duration_ms), 5s windows, 200ms, 0=violation/1=satisfaction/-1=unknown. `benchmark/reconstruct_slo.py` rebuilds train_data.csv labels from raw k6 samples (Mimir per-service features preserved).
 - **F7 reconstructed**: 2880 labeled, **305 violations (10.6%)**, 2575 healthy, both classes, 0 nodata. F7 raw archive 55G on mon1 (CHECKSUMS_OK, 8358 files). F7 preserved at audit_results/reservation_adaptive/f7_run + /proj/.../f7.
