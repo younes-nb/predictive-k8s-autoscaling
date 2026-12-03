@@ -7,8 +7,8 @@
   },
   "experiment": {
     "host": "http://10.10.1.50",
-    "vus": 592,
-    "session_count": 592,
+    "vus": 72,
+    "session_count": 72,
     "new_login_accounts": 8,
     "auth": {
       "concurrency": 4,
