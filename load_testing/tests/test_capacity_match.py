@@ -91,7 +91,7 @@ class CapacityMatchTests(unittest.TestCase):
         f4=self.root/'f4';f4.mkdir(); (f4/'config.json').write_text(json.dumps(template)); (f4/'auth_events.jsonl').write_text('ledger')
         for name in ('environment_before.json','environment_after.json'): (f4/name).write_text(json.dumps(env))
         f4report=self.root/'f4.json';f4report.write_text(json.dumps({'run':str(f4),'lifecycle_verified':True,'issues':[],'ledger_sha256':digest(f4/'auth_events.jsonl')}))
-        tp=self.root/'template.json';tp.write_text(json.dumps(template));cp=self.root/'controllers.json';cp.write_text(json.dumps({name:{'before_measurement_command':['activate',name],'after_measurement_command':['stop',name]} for name in ('HPA','PBScaler','Aurora-R')}))
+        tp=self.root/'template.json';tp.write_text(json.dumps(template));cp=self.root/'controllers.json';cp.write_text(json.dumps({name:{'before_measurement_command':['activate',name],'after_measurement_command':['stop',name]} for name in ('HPA','PBScaler','proposed autoscaler')}))
         with patch('environment_guard.observe',return_value=env):
             configs=freeze_configs(tp,p,prof,mp,cert,f4report,cp,self.root/'frozen')
         self.assertEqual(len(configs),4);cfg=configs['training_hpa']; plan=plan_trace(p,m['training']['start_min'],240,m['reference_ips'])

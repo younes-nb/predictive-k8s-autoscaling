@@ -270,7 +270,7 @@ def train_all(snapshots,interventions,heldout_deployments,output,
     calibrated=(all(h in thresholds for h in ('root','remediable','scalein_safe')) and
                 eval_result['examples']>=10)
     meta={
-        'model_id':'aurora-r-'+str(seed), 'training_seed':seed,
+        'model_id':'proposed-autoscaler-'+str(seed), 'training_seed':seed,
         'outcome_target':'delta_rates', 'diagnosis_target_fpr':target_fpr,
         'training_deployments':train_deployments,
         'validation_deployments':validation_deployments,

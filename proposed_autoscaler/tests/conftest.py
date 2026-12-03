@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from aurora_r.schema import GraphSnapshot,ReplicaState,SLOState,NODE_FEATURES,EDGE_FEATURES
-from aurora_r.config import Config,Target
+from proposed_autoscaler.schema import GraphSnapshot,ReplicaState,SLOState,NODE_FEATURES,EDGE_FEATURES
+from proposed_autoscaler.config import Config,Target
 
 @pytest.fixture
 def configuration(tmp_path):

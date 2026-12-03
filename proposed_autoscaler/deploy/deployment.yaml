@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: aurora-r-state
+  name: proposed-autoscaler-state
   namespace: train-ticket
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -13,23 +13,23 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: aurora-r
+  name: proposed-autoscaler
   namespace: train-ticket
   labels:
-    app: aurora-r
+    app: proposed-autoscaler
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: aurora-r
+      app: proposed-autoscaler
   template:
     metadata:
       labels:
-        app: aurora-r
+        app: proposed-autoscaler
     spec:
-      serviceAccountName: aurora-r
+      serviceAccountName: proposed-autoscaler
       # The autoscaler belongs with the control plane, not with the workload it
       # measures. The benchmark is pinned to lab.example.com/worker=true and
       # the masters carry NoSchedule, so this is also what keeps them apart.
@@ -40,32 +40,32 @@ spec:
           operator: Exists
           effect: NoSchedule
       containers:
-        - name: aurora-r
+        - name: proposed-autoscaler
           image: __AURORA_R_IMAGE__
           imagePullPolicy: IfNotPresent
-          args: ["run", "--config", "/etc/aurora-r/config.json"]
+          args: ["run", "--config", "/etc/proposed-autoscaler/config.json"]
           env:
             - name: PYTHONUNBUFFERED
               value: "1"
             - name: AURORA_R_HPA_STATE
-              value: /var/lib/aurora-r/hpa_state.json
+              value: /var/lib/proposed-autoscaler/hpa_state.json
           resources:
             # Identical to PBScaler's controller so the comparison is not
             # confounded by the autoscaler's own footprint.
             requests: {cpu: "100m", memory: "256Mi"}
             limits: {cpu: "500m", memory: "512Mi"}
           volumeMounts:
-            - {name: state, mountPath: /var/lib/aurora-r}
-            - {name: config, mountPath: /etc/aurora-r}
+            - {name: state, mountPath: /var/lib/proposed-autoscaler}
+            - {name: config, mountPath: /etc/proposed-autoscaler}
           readinessProbe:
             exec:
-              command: ["/bin/sh", "-c", "test -f /opt/aurora-r/registry/bundle.pt"]
+              command: ["/bin/sh", "-c", "test -f /opt/proposed-autoscaler/registry/bundle.pt"]
             initialDelaySeconds: 5
             periodSeconds: 10
       volumes:
         - name: state
           persistentVolumeClaim:
-            claimName: aurora-r-state
+            claimName: proposed-autoscaler-state
         - name: config
           configMap:
-            name: aurora-r-config
+            name: proposed-autoscaler-config

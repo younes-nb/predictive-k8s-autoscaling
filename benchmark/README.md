@@ -18,13 +18,13 @@ lands in `runs/` (gitignored) and is never committed.
 | `monitor.py`, `monitor_v2.py` | live SLO/violation monitors |
 | `failure_recorder.py`, `summarize_failures.py`, `analyze_*.py` | failure and delivery analysis |
 | `compare_autoscalers.py` | multi-arm comparison from the datasets |
-| `analyze_aurorar.py` | AURORA-R behaviour report (dataset + controller log) |
+| `analyze_aurorar.py` | PROPOSED AUTOSCALER behaviour report (dataset + controller log) |
 | `dump_mimir.sh`, `dump_loki.sh` | post-run snapshots |
 | `log_streamer.sh`, `rotate_run_logs.sh` | log capture and rotation |
 | `status.sh`, `drilldown.sh` | run status and per-service drilldown |
 | `kube_tunnel.sh`, `mimir_tunnel.sh`, `loki_tunnel.sh`, `tunnel_lib.sh` | SSH tunnels to the monitoring host |
 | `hooks/aurora/` | AURORA v3 dev hooks (`up`, `down`, `reset_cold`, `smoke`) |
-| `hooks/aurora_r/` | AURORA-R hooks (`up`, `down`, `cold_start`) |
+| `hooks/proposed_autoscaler/` | PROPOSED AUTOSCALER hooks (`up`, `down`, `cold_start`) |
 | `hooks/pbscaler/` | PBScaler hook + deployment manifest |
 | `tests/` | orchestrator self-tests (SSH, VU sizing, probe, leak) |
 | `attic/` | superseded per-experiment scripts, kept for reference |

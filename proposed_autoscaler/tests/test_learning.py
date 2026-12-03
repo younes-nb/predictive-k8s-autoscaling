@@ -1,10 +1,10 @@
 import numpy as np
 import torch
 from conftest import snapshot
-from aurora_r.model import SparseTemporalGraph,load_checkpoint,tensors,action_vector
-from aurora_r.schema import EDGE_FEATURES,Intervention
-from aurora_r.train.train import train_all,action_effect
-from aurora_r.policy import DecisionPolicy
+from proposed_autoscaler.model import SparseTemporalGraph,load_checkpoint,tensors,action_vector
+from proposed_autoscaler.schema import EDGE_FEATURES,Intervention
+from proposed_autoscaler.train.train import train_all,action_effect
+from proposed_autoscaler.policy import DecisionPolicy
 
 def test_graph_sparse_variable_topology_and_missingness():
     n=128;T=5

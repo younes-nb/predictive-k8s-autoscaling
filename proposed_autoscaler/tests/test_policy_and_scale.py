@@ -1,6 +1,6 @@
 import torch
 from conftest import snapshot
-from aurora_r.policy import DecisionPolicy
+from proposed_autoscaler.policy import DecisionPolicy
 
 class DummyGraph:
     def eval(self):return self
@@ -76,7 +76,7 @@ def test_timing_does_not_carry_over_when_slo_missing(configuration):
     assert result is None and p.last_diag_ms==0
 
 def _pressure_snapshot(configuration, cpu_util, throttle=0.0, missed=40., eligible=100.):
-    from aurora_r.schema import NODE_FEATURES
+    from proposed_autoscaler.schema import NODE_FEATURES
     s=snapshot(missed=missed, eligible=eligible)
     iu=NODE_FEATURES.index('cpu_request_util')
     it=NODE_FEATURES.index('cpu_throttle_frac')

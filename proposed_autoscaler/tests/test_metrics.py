@@ -1,5 +1,5 @@
-from aurora_r.metrics import TelemetryCollector
-from aurora_r.schema import SLOState,NODE_FEATURES,ReplicaState
+from proposed_autoscaler.metrics import TelemetryCollector
+from proposed_autoscaler.schema import SLOState,NODE_FEATURES,ReplicaState
 
 class FakeCollector(TelemetryCollector):
     def read_slo(self,now):return SLOState(100.,15.,3.,1.,now,60)
@@ -17,7 +17,7 @@ class FakeCollector(TelemetryCollector):
         return q,data,None,0.
 
 def test_collector_preserves_directed_sparse_edges_and_missing_masks(configuration):
-    from aurora_r.config import Target
+    from proposed_autoscaler.config import Target
     configuration.targets=[Target(s,s,1,8,s) for s in ('frontend','down1','down2','down3')]
     configuration.max_neighbors_per_caller=2
     collector=FakeCollector(configuration)
@@ -57,7 +57,7 @@ def test_metric_cache_fetches_only_recent_bins_and_run_boundary_resets(configura
 def test_slo_fallback_uses_a_real_bucket_boundary():
     # Istio's histogram has no le="200" series; a naive query would return an
     # empty series and every request would look missed.
-    from aurora_r.metrics import _largest_bucket_at_most
+    from proposed_autoscaler.metrics import _largest_bucket_at_most
     assert _largest_bucket_at_most(200) == 100
     assert _largest_bucket_at_most(100) == 100
     assert _largest_bucket_at_most(250) == 250
@@ -112,7 +112,7 @@ def test_beyla_slo_rounds_the_deadline_down_to_a_real_bucket(configuration):
 def test_beyla_slo_without_a_heartbeat_is_unknown(configuration):
     class NoBeyla(FakeCollector):
         def read_slo(self, now):
-            from aurora_r.metrics import TelemetryCollector
+            from proposed_autoscaler.metrics import TelemetryCollector
             class C:
                 def instant(self, query, at=None):
                     return []

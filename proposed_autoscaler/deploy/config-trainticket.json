@@ -4,7 +4,7 @@
   "slo_budget_ms": 200.0,
   "slo_source": "beyla",
   "prometheus_url": "http://10.10.1.2:18080/prometheus",
-  "checkpoint": "/opt/aurora-r/registry/bundle.pt",
+  "checkpoint": "/opt/proposed-autoscaler/registry/bundle.pt",
   "mode": "live",
   "telemetry_step_s": 5,
   "decision_interval_s": 15.0,
@@ -25,9 +25,9 @@
   "min_settle_after_ready_s": 65,
   "max_rollout_s": 900,
   "experimental_actuation_ack": true,
-  "journal_path": "/var/lib/aurora-r/actions.sqlite3",
-  "adapter_path": "/var/lib/aurora-r/adapter.json",
-  "lease_name": "aurora-r-writer",
+  "journal_path": "/var/lib/proposed-autoscaler/actions.sqlite3",
+  "adapter_path": "/var/lib/proposed-autoscaler/adapter.json",
+  "lease_name": "proposed-autoscaler-writer",
   "targets": [
     {
       "deployment": "ts-admin-basic-info-service",

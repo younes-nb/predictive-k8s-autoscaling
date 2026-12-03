@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Behaviour + weakness report for one AURORA-R run.
+"""Behaviour + weakness report for one PROPOSED AUTOSCALER run.
 
 Everything is read from the run directory, so the report can be regenerated
 after the cluster is gone:
 
   * ``dataset_*/metrics.csv``  -- 5 s ticks, per-service RED + replicas, SLO label
-  * ``aurora_r_controller.log`` -- optional snapshot of the controller's own
-    decision stream (``kubectl logs deploy/aurora-r``)
+  * ``proposed_autoscaler_controller.log`` -- optional snapshot of the controller's own
+    decision stream (``kubectl logs deploy/proposed-autoscaler``)
 
 Usage:
     python3 analyze_aurorar.py <run_dir> [--label NAME]
@@ -107,7 +107,7 @@ def analyse_dataset(rows):
 
 
 def analyse_controller(run_dir):
-    path = os.path.join(run_dir, "aurora_r_controller.log")
+    path = os.path.join(run_dir, "proposed_autoscaler_controller.log")
     if not os.path.exists(path):
         return None
     reasons = Counter()
@@ -151,7 +151,7 @@ def main():
     label = args.label or run
 
     rows, ds_path = load_dataset(args.run_dir)
-    print(f"# AURORA-R behaviour -- {label}\n")
+    print(f"# PROPOSED AUTOSCALER behaviour -- {label}\n")
     print(f"run: `{run}`\n")
     if not rows:
         print("no dataset in this run directory\n")
@@ -180,7 +180,7 @@ def main():
 
     c = analyse_controller(args.run_dir)
     if c is None:
-        print("## Controller\n\nno `aurora_r_controller.log` snapshot in the run directory\n")
+        print("## Controller\n\nno `proposed_autoscaler_controller.log` snapshot in the run directory\n")
         return
     print("## Controller decision stream\n")
     print("| metric | value |")

@@ -9,7 +9,7 @@ from torch import nn
 from torch.nn import functional as F
 from .schema import NODE_FEATURES, EDGE_FEATURES, DEGRADATION, FAILURE_CAUSES, SCHEMA_VERSION
 
-MODEL_VERSION='aurora-r.model.v6'
+MODEL_VERSION='proposed-autoscaler.model.v6'
 GLOBAL_FIELDS=['deadline_miss_rate','capacity_failure_rate','inflight_over_eligible','slo_observed']
 ACTION_FIELDS=[
     'delta_relative','target_relative','log_ready','pending_frac',

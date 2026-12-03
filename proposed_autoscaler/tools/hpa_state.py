@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Save and restore the namespace HPAs around an AURORA-R run.
+"""Save and restore the namespace HPAs around an PROPOSED AUTOSCALER run.
 
-AURORA-R refuses to act while a native HPA targets one of its managed
+PROPOSED AUTOSCALER refuses to act while a native HPA targets one of its managed
 Deployments (``KubernetesReader.assert_single_writer``), so the run hook must
 remove them and the post-run hook must put them back. The complete autoscaling
 manifest is preserved (metrics, behaviour, min/max), not just the target.
 
-    python3 -m aurora_r.tools.hpa_state save   [--namespace NS]
-    python3 -m aurora_r.tools.hpa_state restore [--namespace NS]
-    python3 -m aurora_r.tools.hpa_state status  [--namespace NS]
+    python3 -m proposed_autoscaler.tools.hpa_state save   [--namespace NS]
+    python3 -m proposed_autoscaler.tools.hpa_state restore [--namespace NS]
+    python3 -m proposed_autoscaler.tools.hpa_state status  [--namespace NS]
 """
 
 import argparse
@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-CM_NAME = "aurora-r-hpa-state"
+CM_NAME = "proposed-autoscaler-hpa-state"
 STATE_KEY = "hpa_state.json"
 
 
@@ -32,7 +32,7 @@ def _client():
 
 
 def _managed_targets(cfg_path):
-    """Deployment names AURORA-R is allowed to write."""
+    """Deployment names PROPOSED AUTOSCALER is allowed to write."""
     if not cfg_path or not os.path.exists(cfg_path):
         return None
     with open(cfg_path) as fh:
@@ -64,7 +64,7 @@ def save(namespace, targets=None):
     if not items:
         print(f"[hpa] no managed HPAs found in {namespace}")
         return 0
-    state = os.environ.get("AURORA_R_HPA_STATE", "/var/lib/aurora-r/hpa_state.json")
+    state = os.environ.get("AURORA_R_HPA_STATE", "/var/lib/proposed-autoscaler/hpa_state.json")
     os.makedirs(os.path.dirname(state) or ".", exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(state) or ".", suffix=".json")
     with os.fdopen(fd, "w") as fh:
@@ -94,7 +94,7 @@ def save(namespace, targets=None):
 
 
 def _load(namespace):
-    for path in (os.environ.get("AURORA_R_HPA_STATE", "/var/lib/aurora-r/hpa_state.json"),):
+    for path in (os.environ.get("AURORA_R_HPA_STATE", "/var/lib/proposed-autoscaler/hpa_state.json"),):
         if path and os.path.exists(path):
             with open(path) as fh:
                 return json.load(fh)
@@ -150,7 +150,7 @@ def restore(namespace):
             pass
         try:
             os.remove(os.environ.get("AURORA_R_HPA_STATE",
-                                     "/var/lib/aurora-r/hpa_state.json"))
+                                     "/var/lib/proposed-autoscaler/hpa_state.json"))
         except OSError:
             pass
     print(f"[hpa] restored {restored}/{len(items)} HPAs (complete manifests)")
@@ -162,7 +162,7 @@ def main():
     ap.add_argument("action", choices=("save", "restore", "status"))
     ap.add_argument("--namespace", default="train-ticket")
     ap.add_argument("--config", default="",
-                    help="AURORA-R config; only HPAs for its targets are saved")
+                    help="PROPOSED AUTOSCALER config; only HPAs for its targets are saved")
     a = ap.parse_args()
     targets = _managed_targets(a.config)
     if a.action == "save":

@@ -10,7 +10,7 @@ from the cluster.
 |---:|---|---|
 | 1 | HPA (native, stock) | `step8_hpa_10k_jul14_1h_20261124T023039Z` |
 | 2 | PBScaler (RF) | `step9_pbscaler_10k_jul14_1h_20261124T040752Z` |
-| 3 | AURORA-R (rule policy) | `step10_aurorar_10k_jul14_1h_20261124T055726Z` |
+| 3 | PROPOSED AUTOSCALER (rule policy) | `step10_aurorar_10k_jul14_1h_20261124T055726Z` |
 
 ## 1. Headline
 
@@ -18,11 +18,11 @@ from the cluster.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | HPA | 34 | **4.7 %** | 67 ms | **196 ms** | 114,340 | 151 | 65.3 % | 6.02 % | 112.6 | 127 |
 | PBScaler | 30 | **4.2 %** | 88 ms | **189 ms** | 98,895 | 128 | 70.0 % | 6.27 % | 162.8 | 196 |
-| AURORA-R | 80 | **11.1 %** | 81 ms | 583 ms | 80,677 | 102 | 75.5 % | 6.80 % | **99.9** | 100 |
+| PROPOSED AUTOSCALER | 80 | **11.1 %** | 81 ms | 583 ms | 80,677 | 102 | 75.5 % | 6.80 % | **99.9** | 100 |
 
-Final 30 min: HPA 9.4 %, PBScaler 5.3 %, AURORA-R 7.2 %.
+Final 30 min: HPA 9.4 %, PBScaler 5.3 %, PROPOSED AUTOSCALER 7.2 %.
 
-AURORA-R used the **fewest replicas of the three** (99.9 vs 112.6 / 162.8) and
+PROPOSED AUTOSCALER used the **fewest replicas of the three** (99.9 vs 112.6 / 162.8) and
 still missed the SLO **2.4× more often than HPA**. Its front p95 was 3× worse
 (583 ms vs 196 ms).
 
@@ -34,9 +34,9 @@ Replica counts changed at least once during the hour:
 |---|---:|
 | HPA | 16 / 42 |
 | PBScaler | 22 / 42 |
-| **AURORA-R** | **1 / 43** |
+| **PROPOSED AUTOSCALER** | **1 / 43** |
 
-AURORA-R moved `ts-order-service` from 4 to 5 and then held every one of its 42
+PROPOSED AUTOSCALER moved `ts-order-service` from 4 to 5 and then held every one of its 42
 other services at a fixed count for the remaining ~55 min, while the trace
 ramped and the SLO was violated on 11 % of ticks.
 
@@ -46,14 +46,14 @@ Replicas by 5-minute bucket (mean), latency-critical services:
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | HPA | ts-user-service | 3.9 | 9.6 | 9.5 | 4.0 | 5.0 | 4.4 | 5.5 | 10.0 | 8.2 | 7.9 | 2.6 | 2.0 |
 | PBScaler | ts-user-service | 1.0 | 1.1 | 2.0 | 2.1 | 6.8 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 |
-| **AURORA-R** | ts-user-service | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| **PROPOSED AUTOSCALER** | ts-user-service | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | HPA | ts-contacts-service | 6.5 | 5.3 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 8.3 | 10.0 | 10.0 | 10.0 | 10.0 |
 | PBScaler | ts-contacts-service | 4.3 | 7.8 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 | 9.0 |
-| **AURORA-R** | ts-contacts-service | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 |
+| **PROPOSED AUTOSCALER** | ts-contacts-service | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 | 4.0 |
 
 Per-service latency in the final 30 min (p90, ms) against that allocation:
 
-| service | p90 HPA | p90 PBScaler | p90 AURORA-R | reps HPA | reps PBScaler | reps AURORA-R |
+| service | p90 HPA | p90 PBScaler | p90 PROPOSED AUTOSCALER | reps HPA | reps PBScaler | reps PROPOSED AUTOSCALER |
 |---|---:|---:|---:|---:|---:|---:|
 | ts-user-service | 1 300 | 783 | **28 000** | 6.0 | 9.0 | **1.0** |
 | ts-ui-dashboard | 675 | 450 | **10 129** | 3.2 | 9.0 | 3.0 |
@@ -62,13 +62,13 @@ Per-service latency in the final 30 min (p90, ms) against that allocation:
 | ts-contacts-service | 28 000 | 633 | 650 | 8.7 | 9.0 | 4.0 |
 | ts-admin-basic-info-service | 24 000 | 850 | 800 | 3.0 | 9.0 | 3.0 |
 
-AURORA-R held `ts-user-service` at **1 replica** for the full hour while its p90
+PROPOSED AUTOSCALER held `ts-user-service` at **1 replica** for the full hour while its p90
 sat at the 28 s client timeout, and `ts-ui-dashboard` at 3 while its p90 ran at
 10 s.
 
 ## 3. Root cause, with the code path
 
-`aurora_r/policy.py::choose_rule` is the decision path for this arm
+`proposed_autoscaler/policy.py::choose_rule` is the decision path for this arm
 (`policy_source=rule`, because the learned response model has no intervention
 dataset yet). It has exactly two moves:
 
@@ -106,7 +106,7 @@ Two secondary defects compound it:
     GC, connection pool) reads as over-provisioned and is scaled toward its
     minimum — which is how `ts-user-service` reached 1 replica.
 
-## 4. Weaknesses of AURORA-R, ranked by evidence
+## 4. Weaknesses of PROPOSED AUTOSCALER, ranked by evidence
 
 1. **No usable scale-out path for non-CPU bottlenecks.** The only horizontal
    scale-out evidence is `cpu_request_util >= 1.0` or throttling ≥ 5 %. This
@@ -136,9 +136,9 @@ Two secondary defects compound it:
   produced — the journal holds the settled before/after observations.
 - **Delivered load differs** (151 / 128 / 102 req/s) because the generator is a
   500-VU pool against 10 000 scheduled iterations/min; 65–76 % of iterations are
-  dropped in every arm. AURORA-R delivered the least, which is partly a
+  dropped in every arm. PROPOSED AUTOSCALER delivered the least, which is partly a
   consequence of its own latency, not an independent variable.
-- **k6 rc=99 on the AURORA-R arm** is the generator's own
+- **k6 rc=99 on the PROPOSED AUTOSCALER arm** is the generator's own
   `http_req_duration p(95) < 8000 ms` threshold, i.e. a result.
 - **10k sits at the SLO knee on this cluster.** The 13-Jul 4 h HPA arm recorded
   0 violations (max front p90 199.5 ms), which is why the RF was trained on the

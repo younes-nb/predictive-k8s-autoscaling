@@ -25,9 +25,9 @@ TIMEOUT=${RESET_TIMEOUT_S:-900}
 log() { echo "[reset $(date -u +%H:%M:%SZ)] $*"; }
 
 # ---- 1. AURORA must be up and Ready, and we must not touch it -------------
-aurora_ready=$(kubectl -n "$NS" get pods -l app=aurora \
+proposed_autoscaleready=$(kubectl -n "$NS" get pods -l app=aurora \
   -o jsonpath='{.items[0].status.containerStatuses[0].ready}' 2>/dev/null || true)
-if [ "$aurora_ready" != "true" ]; then
+if [ "$proposed_autoscaleready" != "true" ]; then
   log "FATAL: aurora is not Ready; start it first (up.sh) -- refusing to reset"
   kubectl -n "$NS" get pods -l app=aurora || true
   exit 1

@@ -6,7 +6,7 @@ explicit masks. No future resource or traffic values are model inputs.
 from dataclasses import dataclass, field
 import numpy as np
 
-SCHEMA_VERSION = 'aurora-r.graph.v4'
+SCHEMA_VERSION = 'proposed-autoscaler.graph.v4'
 NODE_FEATURES = [
     'req_rate', 'source_req_rate', 'service_inflight', 'http_5xx_rate', 'http_503_rate', 'latency_p50_ms',
     'latency_p90_ms', 'latency_p99_ms', 'capacity_flag_rate',

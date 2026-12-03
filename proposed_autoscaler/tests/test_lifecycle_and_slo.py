@@ -1,7 +1,7 @@
-from aurora_r.request_lifecycle import RequestObserver,classify_failure
+from proposed_autoscaler.request_lifecycle import RequestObserver,classify_failure
 from prometheus_client import CollectorRegistry
-from aurora_r.journal import ActionJournal
-from aurora_r.schema import SLOState
+from proposed_autoscaler.journal import ActionJournal
+from proposed_autoscaler.schema import SLOState
 
 def test_unfinished_request_counts_deadline_once_and_late_failure_separately():
     o=RequestObserver(.2,'research',clock=lambda:0,registry=CollectorRegistry())
@@ -67,8 +67,8 @@ def test_zero_failure_and_zero_deadline_counters_are_registered():
     o.ensure_operation('browse')
     text=generate_latest(reg).decode()
     assert 'aurora_slo_deadline_violations_total{namespace="research",operation="browse"} 0.0' in text
-    assert 'aurora_request_failures_total{cause="capacity",namespace="research",operation="browse"} 0.0' in text
-    assert 'aurora_requests_inflight{namespace="research",operation="browse"} 0.0' in text
+    assert 'proposed_autoscalerequest_failures_total{cause="capacity",namespace="research",operation="browse"} 0.0' in text
+    assert 'proposed_autoscalerequests_inflight{namespace="research",operation="browse"} 0.0' in text
 
 def test_unknown_errors_are_counted_but_never_as_capacity():
     from prometheus_client import CollectorRegistry
@@ -82,7 +82,7 @@ def test_unknown_errors_are_counted_but_never_as_capacity():
 
 
 def test_gateway_eligibility_policy_is_route_based_not_http_status():
-    from aurora_r.ingress_gateway import eligible_path
+    from proposed_autoscaler.ingress_gateway import eligible_path
     assert eligible_path('/api/order',('/api/',),('/api/health',))
     assert not eligible_path('/api/health',('/api/',),('/api/health',))
     assert not eligible_path('/static/file',('/api/',),())

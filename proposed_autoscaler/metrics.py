@@ -277,8 +277,8 @@ class TelemetryCollector:
         expr={
             'eligible':f'sum(increase(aurora_slo_eligible_total{{{filt}}}[{w}s]))',
             'missed':f'sum(increase(aurora_slo_deadline_violations_total{{{filt}}}[{w}s]))',
-            'capacity':f'sum(increase(aurora_request_failures_total{{{filt},cause="capacity"}}[{w}s]))',
-            'unresolved':f'sum(aurora_requests_inflight{{{filt}}})',
+            'capacity':f'sum(increase(proposed_autoscalerequest_failures_total{{{filt},cause="capacity"}}[{w}s]))',
+            'unresolved':f'sum(proposed_autoscalerequests_inflight{{{filt}}})',
         }
         expr['heartbeat']=f'max(aurora_observer_heartbeat_seconds{{{filt}}})'
         def one(key,query):

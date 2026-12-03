@@ -205,7 +205,7 @@ def verify_launch(cfg, plan, environment):
     w=cfg['workload']; role=w.get('slice_role');
     if role not in ('training','comparison') or w.get('slice_manifest')!=gate['manifest']:
         raise ValueError('long run must use certified training or comparison manifest')
-    if not cfg.get('before_measurement_command') or not cfg.get('after_measurement_command') or gate.get('controller') not in ('HPA','PBScaler','Aurora-R') or (role=='training' and gate['controller']!='HPA'):
+    if not cfg.get('before_measurement_command') or not cfg.get('after_measurement_command') or gate.get('controller') not in ('HPA','PBScaler','proposed autoscaler') or (role=='training' and gate['controller']!='HPA'):
         raise ValueError('explicit exclusive controller activation and cleanup required')
     n=240 if role=='training' else 120; t=m[role]
     if (t['test_min']!=n or seconds!=n*60 or w.get('reference_ips')!=m['reference_ips']
@@ -344,7 +344,7 @@ def freeze_configs(template_path, csv, profile_path, manifest_path, certificate_
     environment=observe(cfg,required=True)
     if environment['sha256']!=m['environment_sha256']: raise ValueError('live reservation changed before freeze')
     result={}
-    for controller in ('HPA','PBScaler','Aurora-R'):
+    for controller in ('HPA','PBScaler','proposed autoscaler'):
         roles=('training','comparison') if controller=='HPA' else ('comparison',)
         hooks=controllers[controller]
         if any(not isinstance(hooks.get(k),list) or not hooks[k] or not all(isinstance(v,str) and v for v in hooks[k])

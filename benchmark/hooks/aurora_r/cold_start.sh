@@ -1,7 +1,7 @@
 #!/bin/bash
-# Cold start for an AURORA-R arm: every target at its configured min_replicas.
+# Cold start for an PROPOSED AUTOSCALER arm: every target at its configured min_replicas.
 #
-# AURORA-R refuses to write a replica count outside the per-service bounds it
+# PROPOSED AUTOSCALER refuses to write a replica count outside the per-service bounds it
 # captured from the live HPAs (min 1/3/4). A blanket `--replicas=1` therefore
 # makes every proposal "out of replica bounds", so the cold state has to be the
 # configured minimum, not 1.
@@ -10,7 +10,7 @@ cd /proj/k8sautoscaledl-PG0/src/predictive-k8s-autoscaling
 export PATH="$HOME/.local/bin:$PATH"
 export KUBECONFIG=/proj/k8sautoscaledl-PG0/src/cluster-access/admin.conf
 
-CONFIG=${CONFIG:-aurora_r/deploy/config-trainticket.json}
+CONFIG=${CONFIG:-proposed_autoscaler/deploy/config-trainticket.json}
 NS=${NS:-train-ticket}
 
 python3 - "$CONFIG" "$NS" <<'PY'

@@ -99,7 +99,7 @@ esac
 case "$SEED_POOL" in
   ''|*[!0-9]*) fail "--seed-pool must be a positive integer" ;;
 esac
-case "$SHAPE" in hpa|pbscaler|aurora|aurora-r) ;; *) fail "--shape must be hpa, pbscaler, aurora or aurora-r" ;; esac
+case "$SHAPE" in hpa|pbscaler|aurora|proposed-autoscaler) ;; *) fail "--shape must be hpa, pbscaler, aurora or proposed-autoscaler" ;; esac
 case "$TRACE_SOURCE" in jul|aug) ;; *) fail "--source must be jul or aug" ;; esac
 
 # ---- parameters derived from the CLI --------------------------------------
@@ -539,11 +539,11 @@ elif [ "$AURORA_DEV" = "1" ]; then
       -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.status.phase}{"|"}{.status.containerStatuses[*].ready}{"|"}{.metadata.deletionTimestamp}{"\\n"}{end}' 2>/dev/null \
       | awk -F'|' '$1 !~ /^ts-/ {next} {bad=($2!="Running") || ($4!=""); if($3=="" || $3 ~ /false/) bad=1; if(bad) n++} END{print n+0}')
   if [ "$AURORA_READY" != "true" ] || [ "${NOT_READY:-0}" != "0" ]; then
-    echo "ASSERT cold_ok=False AURORA_DEV aurora_ready=$AURORA_READY not_ready=$NOT_READY" \
+    echo "ASSERT cold_ok=False AURORA_DEV proposed_autoscaleready=$AURORA_READY not_ready=$NOT_READY" \
         > "$RUN_DIR/cold_gate.log"
     die "cold gate failed (see cold_gate.log)"
   fi
-  echo "ASSERT cold_ok=True AURORA_DEV aurora_ready=true not_ready=0 (AURORA owns replicas)" \
+  echo "ASSERT cold_ok=True AURORA_DEV proposed_autoscaleready=true not_ready=0 (AURORA owns replicas)" \
       > "$RUN_DIR/cold_gate.log"
   log "cold gate passed (AURORA_DEV): aurora Ready, all pods Ready, HPAs owned by AURORA"
 else

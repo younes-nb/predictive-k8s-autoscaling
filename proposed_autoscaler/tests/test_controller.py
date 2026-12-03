@@ -1,10 +1,10 @@
 import time
 from conftest import snapshot
-from aurora_r.controller import AuroraController
-from aurora_r.schema import ReplicaState
-from aurora_r.journal import ActionJournal
-from aurora_r.adapter import OnlineAdapter
-from aurora_r.model import SparseTemporalGraph,ActionResponseModel,checkpoint_dict
+from proposed_autoscaler.controller import AuroraController
+from proposed_autoscaler.schema import ReplicaState
+from proposed_autoscaler.journal import ActionJournal
+from proposed_autoscaler.adapter import OnlineAdapter
+from proposed_autoscaler.model import SparseTemporalGraph,ActionResponseModel,checkpoint_dict
 import torch
 import pytest
 

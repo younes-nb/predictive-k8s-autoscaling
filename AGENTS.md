@@ -86,8 +86,8 @@ formats and mounts at `/var/lib/monitoring` (`monitoring_disk_device: /dev/sdb`)
   `/proj/k8sautoscaledl-PG0/reports/stage7_28/exp13jul/aurorar_post_migration_20261124.md`.
 - **PROPOSED AUTOSCALER is live** (image `v0.1.0-20261124T164414Z`, `slo_source=beyla`,
   `max_slo_age_s=75`) and owns the replicas; the 42 HPAs are suspended (saved in
-  the `aurora-r-hpa-state` ConfigMap and `/tmp/opencode/aurora-r/hpa_state.json`).
-  `benchmark/hooks/aurora_r/{up,down,cold_start}.sh` manage it.
+  the `proposed-autoscaler-hpa-state` ConfigMap and `/tmp/opencode/proposed-autoscaler/hpa_state.json`).
+  `benchmark/hooks/proposed_autoscaler/{up,down,cold_start}.sh` manage it.
 - Run dirs `step12..step15_*` (under the retired `stage7_28/exp13jul/`) are the
   migration-era runs; step12/step14 were killed on purpose (traffic-gate and
   bounds defects, both fixed).

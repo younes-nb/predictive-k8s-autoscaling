@@ -25,7 +25,7 @@ class Config:
     mode: str = 'shadow'  # shadow, live
     # Where the user-facing SLO comes from.
     #   auto     prefer the independent gateway counters, then Beyla, then Istio
-    #   gateway  aurora_slo_* counters only (requires aurora_r.ingress_gateway)
+    #   gateway  aurora_slo_* counters only (requires proposed_autoscaler.ingress_gateway)
     #   beyla    derive the cohort from Beyla's eBPF server-side histogram
     #   istio    derive the cohort from Istio's own request histogram
     # The Istio fallback exists so the controller can run on a workload whose
@@ -63,9 +63,9 @@ class Config:
     min_settle_after_ready_s: int = 65
     max_rollout_s: int = 900
     experimental_actuation_ack: bool = False
-    journal_path: str = '/var/lib/aurora-r/actions.sqlite3'
-    adapter_path: str = '/var/lib/aurora-r/adapter.json'
-    lease_name: str = 'aurora-r-writer'
+    journal_path: str = '/var/lib/proposed-autoscaler/actions.sqlite3'
+    adapter_path: str = '/var/lib/proposed-autoscaler/adapter.json'
+    lease_name: str = 'proposed-autoscaler-writer'
     leader_identity: str = ''
     # Diagnosis thresholds come from held-out negative examples and target FPR,
     # never hand-coded CPU/memory or guessed network-probability cutoffs.

@@ -34,13 +34,13 @@ class RequestObserver:
             from prometheus_client import Counter,Gauge
             kw={'registry':registry} if registry is not None else {}
             self.prom={
-                'attempt':Counter('aurora_requests_started_total','Valid user request attempts', ['namespace','operation'],**kw),
+                'attempt':Counter('proposed_autoscalerequests_started_total','Valid user request attempts', ['namespace','operation'],**kw),
                 'eligible':Counter('aurora_slo_eligible_total','Completed or deadline-reached valid requests, once each',['namespace','operation'],**kw),
                 'missed':Counter('aurora_slo_deadline_violations_total','Valid request deadline misses counted at deadline',['namespace','operation'],**kw),
-                'failure':Counter('aurora_request_failures_total','Outcome-attributed request failures',['namespace','operation','cause'],**kw),
-                'inflight':Gauge('aurora_requests_inflight','Still outstanding valid request attempts',['namespace','operation'],**kw),
+                'failure':Counter('proposed_autoscalerequest_failures_total','Outcome-attributed request failures',['namespace','operation','cause'],**kw),
+                'inflight':Gauge('proposed_autoscalerequests_inflight','Still outstanding valid request attempts',['namespace','operation'],**kw),
                 'heartbeat':Gauge('aurora_observer_heartbeat_seconds','Latest instrumentation watchdog tick',['namespace'],**kw),
-                'late':Counter('aurora_requests_late_outcome_total','Late completions after SLO deadline, by classified cause',['namespace','operation','cause'],**kw),
+                'late':Counter('proposed_autoscalerequests_late_outcome_total','Late completions after SLO deadline, by classified cause',['namespace','operation','cause'],**kw),
             }
         except ImportError:pass
         self.ensure_operation('default')
