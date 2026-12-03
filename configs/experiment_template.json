@@ -20,7 +20,7 @@
   },
   "workload_profile": "business",
   "workload_seed": 42,
-  "travel_date": "2026-12-03",
+  "travel_date": "2026-12-04",
   "travel_fixtures": [
     {
       "service": "travelservice",
