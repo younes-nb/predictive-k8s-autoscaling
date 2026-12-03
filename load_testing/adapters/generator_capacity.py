@@ -80,10 +80,10 @@ def main():
     os.environ.setdefault('TT_ADMIN_PASSWORD', '222222')
 
     # 1) measure uncontended business iteration duration at a very low rate.
-    warm_rate = min(a.start_rate, 5.0)
-    warm, _ = run_probe(template, seed_path, warm_rate, a.probe_seconds, out, 32, name='gen_warmup')
-    duration_s = max(0.05, (warm.get('business_p95_ms') or 1000) / 1000.0)
     max_seed_vus = max(8, a.seed_accounts - 8)
+    warm_rate = min(a.start_rate, 5.0)
+    warm, _ = run_probe(template, seed_path, warm_rate, a.probe_seconds, out, max_seed_vus, name='gen_warmup')
+    duration_s = max(0.05, (warm.get('business_p95_ms') or 1000) / 1000.0)
     # 2) geometric rate ramp at the full VU pool; generator-healthy = no drops.
     rate = a.start_rate; verified_max_ips = 0.0; verified_max_vus = 32
     ledger = []
