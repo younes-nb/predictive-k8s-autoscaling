@@ -7,8 +7,8 @@
   },
   "experiment": {
     "host": "http://10.10.1.50",
-    "vus": 72,
-    "session_count": 72,
+    "vus": 592,
+    "session_count": 592,
     "new_login_accounts": 8,
     "auth": {
       "concurrency": 4,
@@ -51,7 +51,7 @@
     ]
   },
   "characterization_only": true,
-  "generator_capacity_evidence": "/tmp/opencode/gencap_v6/generator_capacity_evidence.json",
+  "generator_capacity_evidence": "/tmp/opencode/gencap_v7/generator_capacity_evidence.json",
   "start_ips": 1,
   "require_stable_discovery": true,
   "require_edge_candidate_evidence": false,
