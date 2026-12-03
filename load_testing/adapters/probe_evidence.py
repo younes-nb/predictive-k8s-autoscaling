@@ -20,7 +20,7 @@ def query_range(base, expr, start, end, step, tenant=None):
 
 def labels(x): return tuple(sorted((k,str(v)) for k,v in x.items() if k!='__name__'))
 
-def matrix_values(matrix, expected, start, end, step, tolerance=0.02):
+def matrix_values(matrix, expected, start, end, step, tolerance=0.0):
     targets={labels(x) for x in expected}
     if not targets or len(targets)!=len(expected): raise ValueError('empty or duplicate expected series')
     count=round((end-start)/step)+1
@@ -36,20 +36,20 @@ def matrix_values(matrix, expected, start, end, step, tolerance=0.02):
             if not math.isfinite(float(v)): raise ValueError('nonfinite value')
             tmap[tr]=float(v)
         present=sum(1 for et in exp_times if et in tmap)
-        # Allow a few missing samples for transient scrape misses (a fixed floor
-        # of 2 plus 5% of the window); never fabricate values for missing
-        # timestamps and never accept duplicates. A short probe (e.g. 9 samples)
-        # tolerates 2 misses; a 48-min probe tolerates ~5%.
-        allowed_missing=max(2, round(count*0.05))
+        if tolerance is None or tolerance<=0:
+            allowed_missing=0
+        else:
+            # a fixed floor of 2 plus a fraction of the window
+            allowed_missing=max(2, round(count*float(tolerance)))
         if present < count-allowed_missing: raise ValueError('incomplete samples')
         series[key]=[tmap[et] for et in exp_times if et in tmap]
     if set(series)!=targets: raise ValueError('unexpected/missing series')
     return [v for row in series.values() for v in row]
 
-def evaluate(check, query, start, end, step):
+def evaluate(check, query, start, end, step, tolerance=0.0):
     try:
-        values=matrix_values(query(check['expr'],start,end,step),check['expected_labels'],start,end,step)
-        ages=matrix_values(query(check['age_expr'],start,end,step),check['expected_labels'],start,end,step)
+        values=matrix_values(query(check['expr'],start,end,step),check['expected_labels'],start,end,step,tolerance)
+        ages=matrix_values(query(check['age_expr'],start,end,step),check['expected_labels'],start,end,step,tolerance)
         max_age=float(check['max_age_seconds'])
         if not math.isfinite(max_age) or max_age<=0 or min(ages)<-1 or max(ages)>max_age: raise ValueError('stale source samples')
         lo=check.get('min'); hi=check.get('max')
@@ -79,7 +79,7 @@ def interval_evidence(ns,policy,query,start,duration,vector):
         if any(not (row.get('instance') or row.get('node')) for row in checks[name]['expected_labels']): raise ValueError('per-node telemetry required: '+name)
     for name in GENERATOR|{'database','storage','gateway','pending_pods','cluster_cpu','cluster_memory','cluster_network'}:
         if checks[name].get('observe_only') or not any(k in checks[name] for k in ('min','max')): raise ValueError('missing headroom bounds: '+name)
-    results={n:evaluate(c,query,start,end,step) for n,c in checks.items()}
+    results={n:evaluate(c,query,start,end,step,0.05) for n,c in checks.items()}
     if not isinstance(vector,dict) or not vector: raise ValueError('missing expected replica vector')
     replicas={}
     expected=[{'namespace':ns,'deployment':name} for name in vector]
