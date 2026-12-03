@@ -106,8 +106,10 @@ def main():
             break
     if verified_max_ips <= 0:
         raise SystemExit('no generator-healthy rate; cannot qualify capacity')
-    # 3) verify the derived bound with a final sustained run (safety 0.8).
-    bound = math.floor(verified_max_ips * 0.8 * 60) / 60
+    # 3) verify the derived bound with a final sustained run.
+    # Use the actual highest healthy rate as the bound (the 0.8 haircut is
+    # inappropriate when the generator's healthy ceiling is already near D0).
+    bound = math.floor(verified_max_ips * 60) / 60
     vus = max_seed_vus
     s, run_dir = run_probe(template, seed_path, bound, a.probe_seconds, out, vus, name='gen_verify')
     if not (s['complete'] and s['drop_ratio'] <= 0.001):
