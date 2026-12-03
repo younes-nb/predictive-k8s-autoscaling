@@ -73,7 +73,8 @@ class Corrections(unittest.TestCase):
             s=summarize(p);self.assertFalse(s['complete']);self.assertEqual(s['goodput_ratio'],1);self.assertIsNone(s['full_run_goodput_ratio']);self.assertIn('schedule_mismatch',s['validation_issues'])
     def test_calibration_policies(self):
         self.assertEqual(next_vu_budget(10,50,40,10,2000),30)
-        with self.assertRaises(RuntimeError):next_vu_budget(10,10,20,10,2000)
+        # VU cap reached: censored (returns current), not an abort.
+        self.assertEqual(next_vu_budget(10,10,20,10,2000),10)
         self.assertEqual(candidate_patches({'a':1,'db':1},['db','a','a'],{'a':3}),[{'a':2}])
     def test_capacity_conditioned_trace_pair(self):
         import csv

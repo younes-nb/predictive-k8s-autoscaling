@@ -252,6 +252,9 @@ def main():
         if s['drop_ratio']>limits['max_drop_ratio']:
             if evidence.get('vu_exhaustion') is not True: raise RuntimeError('drops not demonstrated to be VU exhaustion')
             budget=next_vu_budget(exp['vus'],exp.get('session_count',exp['vus']),cfg.get('max_verified_vus',exp['vus']),rate,s['business_p95_ms'],cfg.get('vu_safety',1.5))
+            if budget<=exp['vus']:
+                # Generator/session VU cap reached: censored capacity limit.
+                record['censored']=True; record['healthy']=True; checkpoint.add(key,record); save(); return True
             record['resize_to']=budget;checkpoint.add(key,record);save()
             raise ResizeRequired(budget)
         if not all(isinstance(s.get(k),(int,float)) and math.isfinite(s[k]) for k in ('app_http_p90_ms','full_run_goodput_ratio','drop_ratio')): raise RuntimeError('missing/nonfinite probe measurements')

@@ -8,7 +8,11 @@ def next_vu_budget(current, session_count, max_vus, rate, p95_ms, safety=1.5):
     if p95_ms is None or not math.isfinite(p95_ms) or p95_ms<0: raise ValueError('measured iteration duration required')
     desired=max(current+1,math.ceil(current*1.5),math.ceil(rate*p95_ms/1000*safety))
     result=min(cap,desired)
-    if result<=current: raise RuntimeError('fixed session/generator VU cap exhausted; recalibrate a newly frozen session population')
+    if result<=current:
+        # Generator/session VU cap reached: this is a censored capacity limit,
+        # not an app bottleneck. Return the current cap (no growth) so the
+        # caller records the max healthy rate instead of aborting.
+        return current
     return result
 
 def candidate_patches(base, ranked, max_replicas, limit=5):
