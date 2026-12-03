@@ -6,6 +6,11 @@
 
 # PROGRESS
 
+## 2026-12-03 — Rename Aurora-R -> proposed autoscaler; remove aurora/; venv ready
+- Removed `aurora/` (separate duplicate codebase, 41 files). Renamed `aurora_r/` -> `proposed_autoscaler/` EVERYWHERE (package, paths `/var/lib/proposed-autoscaler`, hooks `benchmark/hooks/proposed_autoscaler/`, CLI `proposed-autoscaler`, docs). Commit 52129e2.
+- `proposed_autoscaler/.venv` ready: torch 2.15.0, numpy, requests, kubernetes, pytest, prometheus_client. **35 tests pass** (`pytest proposed_autoscaler/tests`).
+- Next: build GraphSnapshots from F7 Mimir telemetry (canonical client SLO) -> Stage-1 training -> smoke/shadow (HPA/PBScaler/proposed) -> F8 (one 2h/method) -> reports.
+
 ## 2026-12-03 — Freeze v5 (e2724d24) + F7z valid
 - Recalibrated (probe_evidence opt-in tolerance changed identity): gencap v5 → calibrate v5 (C0=18.7, D0=20.75, ceiling=31.13) → pilot v5 ref32 (26% violating, accepted, all evidence booleans from actual kubectl/probe checks) → F4 v5 verified → **freeze v5** (travel_date 2026-12-04): training_hpa.json + comparison_{hpa,pbscaler,proposed-autoscaler}.json.
 - **F7z (official F7, frozen config ref32) VALID**: 100% coverage, 10.6% k6 violations, k6 exit 0. Dataset at /proj/.../f7z_dataset (Mimir features + k6 labels).
